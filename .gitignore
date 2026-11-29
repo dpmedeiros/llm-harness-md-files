@@ -8,14 +8,3 @@ dist/
 !/references/implementation.md
 !/references/clarification.md
 !/code-style/
-
-# Historical engineering writing design and evaluation records.
-!/docs/
-!/docs/superpowers/
-!/docs/superpowers/specs/
-!/docs/superpowers/specs/2026-11-03-engineering-writing-design.md
-!/docs/superpowers/plans/
-!/docs/superpowers/plans/2026-11-03-engineering-writing.md
-!/docs/evaluations/
-!/docs/evaluations/engineering-writing/
-!/docs/evaluations/engineering-writing/*.md
