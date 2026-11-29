@@ -4,7 +4,7 @@ Personal global instructions for Claude Code and other agent harnesses. The repo
 
 ## Engineering writing plugin
 
-Engineering writing and architectural reduction review are maintained together in their own repository. This repository's marketplace points to that source. [Engineering writing plugin and installation instructions](https://github.com/dpmedeiros/engineering-writing)
+Engineering writing and architectural reduction review are maintained together in their own repository. This repository's marketplace points to that source. [Engineering writing plugin and installation instructions](https://github.com/dpmedeiros/agent-engineering-writing-plugin)
 
 ## What's in the repo
 

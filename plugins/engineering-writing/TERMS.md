@@ -1,6 +1,6 @@
 # Engineering writing terms of service
 
-The current terms are maintained in the Engineering writing repository. [Current terms of service](https://github.com/dpmedeiros/engineering-writing/blob/main/TERMS.md)
+The current terms are maintained in the Engineering writing repository. [Current terms of service](https://github.com/dpmedeiros/agent-engineering-writing-plugin/blob/main/TERMS.md)
 
 Effective date: November 3, 2026.
 
@@ -8,7 +8,7 @@ Engineering writing is a free, skills-only plugin maintained by Daniel Medeiros.
 
 ## License and scope
 
-The plugin package is provided under the [Apache License, Version 2.0](https://github.com/dpmedeiros/engineering-writing/blob/main/LICENSE). That license governs your rights to use, copy, modify, and redistribute the package, including its conditions, warranty disclaimer, and limitation of liability. This page does not replace or restrict the rights granted by that license.
+The plugin package is provided under the [Apache License, Version 2.0](https://github.com/dpmedeiros/agent-engineering-writing-plugin/blob/main/LICENSE). That license governs your rights to use, copy, modify, and redistribute the package, including its conditions, warranty disclaimer, and limitation of liability. This page does not replace or restrict the rights granted by that license.
 
 The plugin supplies instructions and references for drafting and revising engineering communication. You choose the AI application that runs those instructions. Access to that application, including any account requirements, charges, and service policies, is governed by its provider's applicable terms. For OpenAI applications, see the [OpenAI terms of use](https://openai.com/policies/terms-of-use/) or the agreements applicable to your account or organization.
 

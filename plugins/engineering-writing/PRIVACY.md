@@ -1,6 +1,6 @@
 # Engineering writing privacy policy
 
-The current policy is maintained in the Engineering writing repository. [Current privacy policy](https://github.com/dpmedeiros/engineering-writing/blob/main/PRIVACY.md)
+The current policy is maintained in the Engineering writing repository. [Current privacy policy](https://github.com/dpmedeiros/agent-engineering-writing-plugin/blob/main/PRIVACY.md)
 
 Effective date: November 3, 2026.
 

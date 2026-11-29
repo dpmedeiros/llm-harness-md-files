@@ -15,7 +15,7 @@ For every coding task, use separate agents for test writing, code implementation
 
 ## Writing prose
 
-Use the engineering-writing skill for all writing, including every reply in the current chat. Read the installed skill or its public source before the first user-facing reply and follow it throughout the task. [Engineering writing skill](https://github.com/dpmedeiros/engineering-writing/blob/main/skills/engineering-writing/SKILL.md)
+Use the engineering-writing skill for all writing, including every reply in the current chat. Read the installed skill or its public source before the first user-facing reply and follow it throughout the task. [Engineering writing skill](https://github.com/dpmedeiros/agent-engineering-writing-plugin/blob/main/skills/engineering-writing/SKILL.md)
 
 ## Learn from clarification and confusion
 
@@ -30,11 +30,11 @@ Exercise independent architectural judgment when reviewing a design or when the 
 
 ### Architectural reduction review
 
-Before proposing, drafting or substantively revising a design, and when reviewing a supplied design, follow the project's reduction procedure if it has one. Otherwise use the installed architectural reduction review skill or its public source. [Architectural reduction review skill](https://github.com/dpmedeiros/engineering-writing/blob/main/skills/architectural-reduction-review/SKILL.md)
+Before proposing, drafting or substantively revising a design, and when reviewing a supplied design, follow the project's reduction procedure if it has one. Otherwise use the installed architectural reduction review skill or its public source. [Architectural reduction review skill](https://github.com/dpmedeiros/agent-engineering-writing-plugin/blob/main/skills/architectural-reduction-review/SKILL.md)
 
 #### Transitive architectural removal
 
-When a proposed mechanism, abstraction, data structure or requirement is rejected, follow the project's transitive-removal procedure if it has one. Otherwise use the skill's transitive architectural removal procedure. [Transitive architectural removal](https://github.com/dpmedeiros/engineering-writing/blob/main/skills/architectural-reduction-review/SKILL.md#transitive-architectural-removal)
+When a proposed mechanism, abstraction, data structure or requirement is rejected, follow the project's transitive-removal procedure if it has one. Otherwise use the skill's transitive architectural removal procedure. [Transitive architectural removal](https://github.com/dpmedeiros/agent-engineering-writing-plugin/blob/main/skills/architectural-reduction-review/SKILL.md#transitive-architectural-removal)
 
 ## Code Reviews
 
