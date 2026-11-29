@@ -9,12 +9,7 @@ dist/
 !/references/clarification.md
 !/code-style/
 
-# Engineering writing migration links and historical design and evaluation records.
-!/plugins/
-!/plugins/engineering-writing/
-!/plugins/engineering-writing/README.md
-!/plugins/engineering-writing/PRIVACY.md
-!/plugins/engineering-writing/TERMS.md
+# Historical engineering writing design and evaluation records.
 !/docs/
 !/docs/superpowers/
 !/docs/superpowers/specs/
