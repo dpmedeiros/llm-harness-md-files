@@ -1,5 +1,7 @@
 # Engineering writing privacy policy
 
+The current policy is maintained in the Engineering writing repository. [Current privacy policy](https://github.com/dpmedeiros/engineering-writing/blob/main/PRIVACY.md)
+
 Effective date: November 3, 2026.
 
 Engineering writing is a package of writing instructions, reference material, and assets maintained by Daniel Medeiros. This policy explains the plugin's data practices and the separate services you use to run it or request support.

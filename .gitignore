@@ -9,16 +9,12 @@ dist/
 !/references/clarification.md
 !/code-style/
 
-# Engineering writing plugin and its design/evaluation records.
+# Engineering writing migration links and historical design and evaluation records.
 !/plugins/
 !/plugins/engineering-writing/
-!/plugins/engineering-writing/**/
-!/plugins/engineering-writing/**/*.md
-!/plugins/engineering-writing/plugin.json
-!/plugins/engineering-writing/assets/icon.png
-!/plugins/engineering-writing/LICENSE
-!/plugins/engineering-writing/skills/architectural-reduction-review/agents/openai.yaml
-!/plugins/engineering-writing/skills/engineering-writing/agents/openai.yaml
+!/plugins/engineering-writing/README.md
+!/plugins/engineering-writing/PRIVACY.md
+!/plugins/engineering-writing/TERMS.md
 !/.agents/
 !/.agents/plugins/
 !/.agents/plugins/marketplace.json

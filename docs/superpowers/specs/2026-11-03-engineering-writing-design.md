@@ -1,6 +1,6 @@
 # Engineering writing skill and plugin
 
-Provide one adaptable skill for engineering communication, with [WRITING.md](../../../plugins/engineering-writing/skills/engineering-writing/WRITING.md) and focused references inside the skill as the maintained writing authorities. Ship the complete skill with both the Codex plugin and standalone installations.
+Provide one adaptable skill for engineering communication, with `WRITING.md` and focused references inside the skill as the maintained writing authorities. Ship the complete skill with both the Codex plugin and standalone installations. [Writing guide before the repository move](https://github.com/dpmedeiros/llm-harness-md-files/blob/35b89d7ee3bf6ac5fb0ded8a8c2ca5f4e4fc9838/plugins/engineering-writing/skills/engineering-writing/WRITING.md)
 
 ## Purpose and scope
 
@@ -48,7 +48,7 @@ Keep normal automatic skill discovery enabled, with a description scoped to draf
 
 Include a plugin README with installation and local testing instructions. Provide a repository-scoped marketplace entry when needed for the documented local installation route. Update `.gitignore` narrowly so the plugin, catalog, and design materials can be tracked; its current rules ignore nested files and JSON by default.
 
-Maintain the guide directly at `plugins/engineering-writing/skills/engineering-writing/WRITING.md`. Remove the repository-root copy and replace the `AGENTS.md` writing block with a concise skill pointer covering all writing, including replies in the current chat. Preserve the guide's existing bytes during the migration and keep other harness instructions unchanged. Follow [Test and maintain](../../../plugins/engineering-writing/README.md#test-and-maintain) for later guide edits.
+Maintain the guide directly at `plugins/engineering-writing/skills/engineering-writing/WRITING.md`. Remove the repository-root copy and replace the `AGENTS.md` writing block with a concise skill pointer covering all writing, including replies in the current chat. Preserve the guide's existing bytes during the migration and keep other harness instructions unchanged. [Plugin maintenance instructions before the repository move](https://github.com/dpmedeiros/llm-harness-md-files/blob/35b89d7ee3bf6ac5fb0ded8a8c2ca5f4e4fc9838/plugins/engineering-writing/README.md#test-and-maintain)
 
 The deliverable is a reviewable local package, not a public directory submission. Use verified repository information in metadata and leave optional identity, support, and licensing claims unset until supplied. Publishing and public-release licensing remain a later release decision.
 

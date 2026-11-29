@@ -1,19 +1,15 @@
 # llm-harness-md-files
 
-Personal global instructions for Claude Code and other agent harnesses. The repository includes guidance for writing, reviewing and styling code, a statistical fingerprint of my writing voice, and the Engineering writing plugin for Codex.
+Personal global instructions for Claude Code and other agent harnesses. The repository includes guidance for writing, reviewing and styling code and a statistical fingerprint of my writing voice.
 
 ## Engineering writing plugin
 
-- **Engineering writing** covers documentation, change summaries, work messages and chat replies. [Writing guide](plugins/engineering-writing/skills/engineering-writing/WRITING.md)
-- **Architectural reduction review** checks whether a design can meet its current requirements with a smaller change and traces what can be removed when a proposal is rejected. [Review procedure](plugins/engineering-writing/skills/architectural-reduction-review/SKILL.md)
-
-See the plugin README for installation and validation instructions. [Engineering writing plugin](plugins/engineering-writing/README.md)
+Engineering writing and architectural reduction review are maintained together in their own repository. This repository's marketplace points to that source. [Engineering writing plugin and installation instructions](https://github.com/dpmedeiros/engineering-writing)
 
 ## What's in the repo
 
 - `AGENTS.md` holds the top-level rules and routes tasks to the relevant skills and references. It names `CODE_STYLE.md` before writing code, `CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md` before a code review, and `SKILL_AUTHORING.md` before editing a skill.
 - `RTK.md` configures RTK, a command-output filter that shortens shell output to save tokens.
-- `plugins/engineering-writing/skills/engineering-writing/WRITING.md` holds the skill's prose rules and revision requirements.
 - `CODE_STYLE.md` has language-agnostic defaults for writing and refactoring code, with test-authoring rules in `code-style/testing.md`.
 - `CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md` are cribbed summaries from github (original source forgotten) of the two Robert C. Martin books, used as review checklists.
 - `SKILL_AUTHORING.md` has the rules for writing Claude Code skill files.
