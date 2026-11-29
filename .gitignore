@@ -15,9 +15,6 @@ dist/
 !/plugins/engineering-writing/README.md
 !/plugins/engineering-writing/PRIVACY.md
 !/plugins/engineering-writing/TERMS.md
-!/.agents/
-!/.agents/plugins/
-!/.agents/plugins/marketplace.json
 !/docs/
 !/docs/superpowers/
 !/docs/superpowers/specs/
