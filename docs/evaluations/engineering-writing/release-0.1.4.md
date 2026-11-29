@@ -1,6 +1,6 @@
 # Engineering writing 0.1.4 normalization
 
-Made repository-root `WRITING.md` the maintained source of the skill's writing rules. The skill includes a byte-identical copy and reads it before drafting, so plugin and standalone installations can use the same guide.
+Made the writing guide at the repository root the source of the skill's writing rules for this release. The skill includes a byte-identical copy and reads it before drafting, so plugin and standalone installations can use the same guide.
 
 ## Rules and maintenance
 
@@ -16,11 +16,11 @@ An independent test-writing agent created six checks in `/tmp/engineering-writin
 
 After the implementation, all six checks passed. The checks validate guide equality, contained file references, and heading anchors after copying or extraction. Skill Creator's `quick_validate.py`, direct `cmp` of the two guides, and `git diff --check` also passed.
 
-Registered the repository marketplace and installed version 0.1.4 in `/tmp/engineering-writing-normalization/codex-home`. The CLI returned the expected version and cache path; the installed guide matched root `WRITING.md`. This test left the user's normal installed plugin unchanged. Automatic selection and desktop installation were not tested.
+Registered the repository marketplace and installed version 0.1.4 in `/tmp/engineering-writing-normalization/codex-home`. The CLI returned the expected version and cache path. The installed guide matched the repository-root guide. This test left the user's normal installed plugin unchanged. Automatic selection and desktop installation were not tested.
 
 ## Writing sample and independent review
 
-A fresh agent used a copied standalone skill to write an API reference from a proposed lookup operation. It reported reading only `SKILL.md`, bundled `WRITING.md`, and the documentation reference. Its response marked the API as proposed, kept one declaration, supplied explicit Input, Output, and Side effects, and preserved the supplied behavior and limits.
+A fresh agent used a copied standalone skill to write an API reference from a proposed lookup operation. It reported reading only `SKILL.md`, the bundled writing guide, and the documentation reference. Its response marked the API as proposed, kept one declaration, supplied explicit Input, Output, and Side effects, and preserved the supplied behavior and limits.
 
 This sample checks use of the guide's API-reference rules. It does not establish a general quality improvement or repeated-run reliability; the five version 0.1.0 writing samples were not rerun.
 

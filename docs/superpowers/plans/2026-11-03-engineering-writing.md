@@ -12,7 +12,7 @@
 
 ## Constraints and review focus
 
-Apply the approved design's requirements, especially the sections “Adapt the defaults” and “Package and maintenance.” Preserve `WRITING.md` byte for byte.
+Apply the approved design's requirements, especially the sections “Adapt the defaults” and “Package and maintenance.” Preserve the writing guide byte for byte.
 
 Review factual preservation, compliance with supplied templates, causal completeness, short-message proportionality, and references that still resolve after copying the skill or extracting the plugin archive.
 
@@ -42,7 +42,7 @@ Review factual preservation, compliance with supplied templates, causal complete
 - [x] Run the same five briefs in fresh contexts with the completed skill; compare the actual outputs against the scenario criteria.
 - [x] Record what passed, what changed, and what the samples cannot establish.
 - [x] Request an independent review of the complete change and address material findings.
-- [x] Run final structural checks, verify `WRITING.md` against the starting Git revision, and inspect the extracted archive.
+- [x] Run final structural checks, verify the writing guide against the starting Git revision, and inspect the extracted archive.
 - [x] Commit the implementation on `codex/engineering-writing-plugin`; leave publishing and installation settings untouched.
 
 ## Execution record

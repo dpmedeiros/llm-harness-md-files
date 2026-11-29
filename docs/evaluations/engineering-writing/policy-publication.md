@@ -23,4 +23,4 @@ SHA-256: `192010edd1ff9e453ebad0699494c2a57e705b27723403c20726ddfb57cd0d8a`.
 
 The archive contains eleven files, including both policy pages, the Apache-2.0 license, and the icon. Validated the source manifest against Agent Plugins 1.0, checked all four listing URLs and text limits, inspected the ZIP inventory and byte equality with the source, then repeated package and reference checks after extraction. Skill Creator's validator passed on the extracted skill.
 
-`WRITING.md` and all skill instructions are unchanged from `ce768df`. No OpenAI Platform draft was uploaded, replaced, submitted, or published during this work. The new ZIP can replace the earlier package when the user is ready to update their draft.
+The writing guide and all skill instructions are unchanged from `ce768df`. No OpenAI Platform draft was uploaded, replaced, submitted, or published during this work. The new ZIP can replace the earlier package when the user is ready to update their draft.

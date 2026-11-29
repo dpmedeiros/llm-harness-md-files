@@ -24,7 +24,7 @@ These samples show that the skill can support the intended tasks while preservin
 
 The skill passed Skill Creator's `quick_validate.py`. The portable manifest passed validation against the published `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json`, using `jsonschema` 4.26.0 installed only in a temporary validation directory.
 
-Metadata parsing, reference resolution, archive extraction, standalone skill validation, and tracked-file coverage passed. `WRITING.md` matched the starting Git revision byte for byte. Its SHA-256 is `ee15d1c775bded80995bc8b9255823c49aa406f6c43ad4e2c80ce911899a6f6b`, from Git revision `ec32647ce66cf32251dc5594d2569981c203e251`.
+Metadata parsing, reference resolution, archive extraction, standalone skill validation, and tracked-file coverage passed. The writing guide matched the starting Git revision byte for byte. Its SHA-256 is `ee15d1c775bded80995bc8b9255823c49aa406f6c43ad4e2c80ce911899a6f6b`, from Git revision `ec32647ce66cf32251dc5594d2569981c203e251`.
 
 The ZIP contains seven package files, with `plugin.json` at its root. Its SHA-256 is `d3457056288270f287cb9e2917b323f0af8480e0196d69bbfc6743ed35082283`. A separately copied standalone skill passed validation and resolved all of its references.
 

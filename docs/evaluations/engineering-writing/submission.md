@@ -44,7 +44,7 @@ SHA-256: `48128cbcf715816063d78f0816852193ef997a30a845fc4684817ef304a99b3b`.
 
 An independent reviewer inspected all nine ZIP entries, compared their bytes with the source, and checked metadata, icon requirements, licensing, skill preservation, and the distinction between package and portal readiness. No actionable findings were reported. The reviewer's web fetches of the GitHub pages returned cache misses; the earlier direct, unauthenticated fetches were the basis for URL verification.
 
-Confirmed that `WRITING.md` is byte-identical to revision `70b8bb4`, with SHA-256 `ee15d1c775bded80995bc8b9255823c49aa406f6c43ad4e2c80ce911899a6f6b`. All files under the plugin's `skills/` directory are also unchanged.
+Confirmed that the writing guide is byte-identical to the guide at revision `70b8bb4`, with SHA-256 `ee15d1c775bded80995bc8b9255823c49aa406f6c43ad4e2c80ce911899a6f6b`. All files under the plugin's `skills/` directory are also unchanged.
 
 ## Remaining dashboard work
 

@@ -1,6 +1,6 @@
 # Engineering writing 0.1.5 migration
 
-Moved writing-guide ownership into the skill. The guide at `plugins/engineering-writing/skills/engineering-writing/WRITING.md` is the only maintained copy; the repository-root copy and its synchronization procedure were removed.
+Moved the writing guide into the skill for this release. Removed the repository-root copy and the procedure for synchronizing the two copies.
 
 ## Agent routing and guide preservation
 
@@ -8,7 +8,7 @@ The repository's `AGENTS.md` now routes all writing, including chat replies, to 
 
 The global Codex `AGENTS.md` also had an obsolete leading Writing section that referenced the removed root file. Removed that section and preserved its complete LLM harness section byte for byte. That bootstrap still loads the repository's agent instructions, which point to the skill. This global-file change is outside the repository's Git commit.
 
-Preserved `ea55c0c:WRITING.md` byte for byte during migration, with SHA-256 `ed992ab0c8b7d85c4b80520e49ce153c1f59ff64b60d504e3683cfaf1bdbc62e`. The user then requested one qualification: run the Humanizer pass when that skill is installed. The current guide includes that qualification; the skill workflow and focused references remain unchanged. Updated current READMEs and the design document to describe editing the guide inside the skill; historical release records remain unchanged.
+Preserved the repository-root guide from revision `ea55c0c` byte for byte during migration, with SHA-256 `ed992ab0c8b7d85c4b80520e49ce153c1f59ff64b60d504e3683cfaf1bdbc62e`. The user then asked to run the Humanizer pass when that skill is installed. The release guide includes that qualification. Updated the READMEs and design document to describe editing the guide inside the skill.
 
 ## Validation
 

@@ -8,7 +8,7 @@ Clarified the explanation order: concrete answer, definitions and starting condi
 
 Moved the website, privacy, and terms listing links from the merged feature branch to `main`. Preserved the publisher, license, prompts, icon, country targeting, and commerce declaration.
 
-The repository's separate `WRITING.md` also incorporates the global explanation and reply-check rules, session reuse instructions, and the current-chat exemption from the Humanizer pass. The standalone skill keeps its own revision process and requires no other skill.
+The repository's writing guide also incorporates the global explanation and reply-check rules, session reuse instructions, and the current-chat exemption from the Humanizer pass. The standalone skill keeps its own revision process and requires no other skill.
 
 ## Archive
 

@@ -1,18 +1,18 @@
 # Engineering writing skill and plugin
 
-Provide one adaptable skill for engineering communication, with `WRITING.md` and focused references inside the skill as the maintained writing authorities. Ship the complete skill with both the Codex plugin and standalone installations. [Writing guide before the repository move](https://github.com/dpmedeiros/llm-harness-md-files/blob/35b89d7ee3bf6ac5fb0ded8a8c2ca5f4e4fc9838/plugins/engineering-writing/skills/engineering-writing/WRITING.md)
+Provide one adaptable skill for engineering communication. Ship its writing guide and focused references with both the Codex plugin and standalone skill installations. This document records the original design. [Current Engineering writing skill](https://github.com/dpmedeiros/agent-engineering-writing-plugin/blob/main/skills/engineering-writing/SKILL.md)
 
 ## Purpose and scope
 
 Help an agent draft, edit, and explain engineering work in language a reader can understand without the conversation that produced it. The first version covers technical documentation, explanations, change summaries, review comments, and work messages.
 
-`WRITING.md` supplies shared writing rules; focused references own deliverable-specific rules. The skill adapts the writing to the audience and task while preserving supplied voice, templates, and repository conventions.
+The bundled writing guide supplies shared rules. Focused references cover specific deliverables. The skill adapts the writing to the audience and task while preserving supplied voice, templates, and repository conventions.
 
 This version provides writing guidance. Research, code review, document rendering, sending messages, and publishing remain responsibilities of the surrounding task and its tools. Investor narratives, fiction, and personal voice profiling are outside the initial scope.
 
 ## Chosen approach
 
-Use one skill with focused references. Keep the workflow in `SKILL.md`, shared rules in its local `WRITING.md`, and deliverable-specific rules in focused references. Link each rule to its owning section and retain illustrative examples beside the guidance they explain.
+Use one skill with focused references. Keep the workflow in `SKILL.md`, shared rules in the bundled guide, and deliverable-specific rules in focused references. Link each rule to its owning section and retain illustrative examples beside the guidance they explain.
 
 The plugin is the installation package. The complete skill folder must also work when installed by itself, including its guide, references, and agent metadata. Use relative links within the skill. Use helpers named in the guide when available and apply the guide directly when they are absent.
 
@@ -26,7 +26,7 @@ For source edits, treat supplied text as material and preserve commands, identif
 
 ### Draft and revise
 
-Read the local `WRITING.md` before drafting any output, including the current chat reply. Follow its session reuse and rereading instructions. Final revision checks the applicable guide sections and selected reference, with routing to the guide's “Humanizing pass” for written drafts and “Chat replies” for replies in the current chat.
+Read the bundled writing guide before drafting any output, including the current chat reply. Follow its session reuse and rereading instructions. Final revision checks the applicable guide sections and selected reference, with routing to the guide's “Humanizing pass” for written drafts and “Chat replies” for replies in the current chat.
 
 Return the requested artifact or explanation. Scale any accompanying notes to the task; an ordinary rewrite should not acquire a mandatory critique or a second visible draft.
 
@@ -38,7 +38,7 @@ The entry point routes to three references according to the current deliverable:
 - `references/change-summaries.md`: commit bodies, PR/MR descriptions, release notes, and updates about finished work. Link to the shared “Voice and wording”, “Honesty”, and “Length and structure” rules, and to the documentation reference for PR/MR structure.
 - `references/work-messages.md`: review comments, issue discussions, and engineering chat or email. Link to “Reader context”, “Honesty”, “Voice and wording”, and “Chat replies”.
 
-Keep each rule in one owning section, with precise task triggers at consuming routes. `WRITING.md` retains its existing heading anchors as routes to moved rules. Each reference owns guidance specific to its use and links to shared rules, with a short labelled illustrative example. Final verification points back to the authoritative sections.
+Keep each rule in one owning section, with precise task triggers at consuming routes. Keep the guide's existing heading anchors as routes to moved rules. Each reference owns guidance specific to its use and links to shared rules, with a short labelled illustrative example. Final verification points back to the authoritative sections.
 
 ## Package and maintenance
 
@@ -48,7 +48,7 @@ Keep normal automatic skill discovery enabled, with a description scoped to draf
 
 Include a plugin README with installation and local testing instructions. Provide a repository-scoped marketplace entry when needed for the documented local installation route. Update `.gitignore` narrowly so the plugin, catalog, and design materials can be tracked; its current rules ignore nested files and JSON by default.
 
-Maintain the guide directly at `plugins/engineering-writing/skills/engineering-writing/WRITING.md`. Remove the repository-root copy and replace the `AGENTS.md` writing block with a concise skill pointer covering all writing, including replies in the current chat. Preserve the guide's existing bytes during the migration and keep other harness instructions unchanged. [Plugin maintenance instructions before the repository move](https://github.com/dpmedeiros/llm-harness-md-files/blob/35b89d7ee3bf6ac5fb0ded8a8c2ca5f4e4fc9838/plugins/engineering-writing/README.md#test-and-maintain)
+Maintain the guide inside the engineering-writing skill directory. Remove the repository-root copy and replace the `AGENTS.md` writing block with a concise skill pointer covering all writing, including replies in the current chat. Preserve the guide's existing bytes during the migration and keep other harness instructions unchanged. [Plugin maintenance instructions before the repository move](https://github.com/dpmedeiros/llm-harness-md-files/blob/35b89d7ee3bf6ac5fb0ded8a8c2ca5f4e4fc9838/plugins/engineering-writing/README.md#test-and-maintain)
 
 The deliverable is a reviewable local package, not a public directory submission. Use verified repository information in metadata and leave optional identity, support, and licensing claims unset until supplied. Publishing and public-release licensing remain a later release decision.
 
