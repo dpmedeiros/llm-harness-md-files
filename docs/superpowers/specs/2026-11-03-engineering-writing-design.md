@@ -48,7 +48,7 @@ Keep normal automatic skill discovery enabled, with a description scoped to draf
 
 Include a plugin README with installation and local testing instructions. Provide a repository-scoped marketplace entry when needed for the documented local installation route. Update `.gitignore` narrowly so the plugin, catalog, and design materials can be tracked; its current rules ignore nested files and JSON by default.
 
-Maintain the guide inside the engineering-writing skill directory. Remove the repository-root copy and replace the `AGENTS.md` writing block with a concise skill pointer covering all writing, including replies in the current chat. Preserve the guide's existing bytes during the migration and keep other harness instructions unchanged. [Plugin maintenance instructions before the repository move](https://github.com/dpmedeiros/llm-harness-md-files/blob/35b89d7ee3bf6ac5fb0ded8a8c2ca5f4e4fc9838/plugins/engineering-writing/README.md#test-and-maintain)
+Maintain the guide inside the engineering-writing skill directory. Remove the repository-root copy and replace the `AGENTS.md` writing block with a concise skill pointer covering all writing, including replies in the current chat. Preserve the guide's existing bytes during the migration and keep other harness instructions unchanged. [Current plugin maintenance instructions](https://github.com/dpmedeiros/agent-engineering-writing-plugin#maintain-the-plugin)
 
 The deliverable is a reviewable local package, not a public directory submission. Use verified repository information in metadata and leave optional identity, support, and licensing claims unset until supplied. Publishing and public-release licensing remain a later release decision.
 

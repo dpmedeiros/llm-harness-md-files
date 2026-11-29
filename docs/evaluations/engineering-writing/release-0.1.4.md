@@ -6,7 +6,7 @@ Made the writing guide at the repository root the source of the skill's writing 
 
 `SKILL.md` now handles task setup, guide loading, reference selection, and revision. The three focused references link to the guide's owning sections and retain their illustrative examples and task-specific advice. Helpers named in the guide are used when available; the guide is applied directly when they are absent.
 
-The plugin maintenance instructions for this release describe refreshing the bundled guide from the root source and checking that the bytes match. The root README and design document point to that procedure. [Plugin maintenance instructions at 0.1.4](https://github.com/dpmedeiros/llm-harness-md-files/blob/ea55c0c91f7eae6ae00e2e7dae5b0400918e72fb/plugins/engineering-writing/README.md#test-and-maintain)
+The plugin maintenance instructions for this release described refreshing the bundled guide from the root source and checking that the bytes matched. The root README and design document at revision `ea55c0c` pointed to that procedure. [Current plugin maintenance instructions](https://github.com/dpmedeiros/agent-engineering-writing-plugin#maintain-the-plugin)
 
 The root guide was preserved from starting revision `c10d602`. Both copies have SHA-256 `ed992ab0c8b7d85c4b80520e49ce153c1f59ff64b60d504e3683cfaf1bdbc62e`. The manifest changes only the version and release notes.
 

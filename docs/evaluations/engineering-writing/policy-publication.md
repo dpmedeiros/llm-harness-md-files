@@ -10,10 +10,12 @@ The terms preserve the existing Apache-2.0 license and describe the free plugin,
 
 ## Published URLs
 
-- [Privacy policy](https://github.com/dpmedeiros/llm-harness-md-files/blob/codex/engineering-writing-plugin/plugins/engineering-writing/PRIVACY.md)
-- [Terms of service](https://github.com/dpmedeiros/llm-harness-md-files/blob/codex/engineering-writing-plugin/plugins/engineering-writing/TERMS.md)
+Version 0.1.2's manifest used the policy URLs published for that release. A check without authentication confirmed the policy and publisher on each page and verified that the raw Markdown matched the release files.
 
-Fetched the HTML and raw Markdown without authentication after pushing the pages. Both HTML pages identified the correct policy and publisher; the raw published files matched the local source bytes. The manifest uses these verified URLs. Keep this branch available while the listing points to it, or publish replacement pages and update the manifest before removing the branch.
+The standalone plugin repository hosts the current policies.
+
+- [Privacy policy](https://github.com/dpmedeiros/agent-engineering-writing-plugin/blob/main/PRIVACY.md)
+- [Terms of service](https://github.com/dpmedeiros/agent-engineering-writing-plugin/blob/main/TERMS.md)
 
 ## Version 0.1.2 archive
 
