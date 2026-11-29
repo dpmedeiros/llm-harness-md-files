@@ -7,7 +7,6 @@ dist/
 !/references/
 !/references/implementation.md
 !/references/clarification.md
-!/references/design-review.md
 !/code-style/
 
 # Engineering writing plugin and its design/evaluation records.
@@ -18,6 +17,7 @@ dist/
 !/plugins/engineering-writing/plugin.json
 !/plugins/engineering-writing/assets/icon.png
 !/plugins/engineering-writing/LICENSE
+!/plugins/engineering-writing/skills/architectural-reduction-review/agents/openai.yaml
 !/plugins/engineering-writing/skills/engineering-writing/agents/openai.yaml
 !/.agents/
 !/.agents/plugins/

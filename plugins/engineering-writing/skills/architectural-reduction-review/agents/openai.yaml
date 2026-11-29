@@ -1,0 +1,4 @@
+interface:
+  display_name: "Architectural reduction review"
+  short_description: "Find the smallest design that meets current requirements"
+  default_prompt: "Use $architectural-reduction-review to check whether this design can meet its requirements with a smaller change."

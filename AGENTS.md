@@ -30,11 +30,11 @@ Exercise independent architectural judgment when reviewing a design or when the 
 
 ### Architectural reduction review
 
-Before proposing, drafting or substantively revising a design, and when reviewing a supplied design, apply the project's reduction procedure when provided; otherwise read the [reduction review procedure](references/design-review.md#architectural-reduction-review). Recheck before presenting the design for approval or handing it to implementation. Use an independent read-only reviewer when available; otherwise perform an explicit reduction pass and report that independent review was unavailable. The reviewer recommends; the user retains approval authority.
+Before proposing, drafting or substantively revising a design, and when reviewing a supplied design, follow the project's reduction procedure if it has one. Otherwise use the [architectural reduction review skill](plugins/engineering-writing/skills/architectural-reduction-review/SKILL.md).
 
 #### Transitive architectural removal
 
-When a proposed mechanism, abstraction, data structure or requirement is rejected, apply the project's transitive-removal procedure when provided; otherwise read [transitive architectural removal](references/design-review.md#transitive-architectural-removal).
+When a proposed mechanism, abstraction, data structure or requirement is rejected, follow the project's transitive-removal procedure if it has one. Otherwise use the skill's [transitive architectural removal procedure](plugins/engineering-writing/skills/architectural-reduction-review/SKILL.md#transitive-architectural-removal).
 
 ## Code Reviews
 

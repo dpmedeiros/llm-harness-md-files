@@ -1,16 +1,17 @@
 # llm-harness-md-files
 
-Personal global instructions for Claude Code (also usable with other harnesses): the markdown files that tell it how to write, review and style code, plus a statistical fingerprint of my writing voice. The repository also includes a standalone engineering writing skill packaged as a Codex plugin.
+Personal global instructions for Claude Code and other agent harnesses. The repository includes guidance for writing, reviewing and styling code, a statistical fingerprint of my writing voice, and the Engineering writing plugin for Codex.
 
 ## Engineering writing plugin
 
-[Engineering writing](plugins/engineering-writing/README.md) owns the [writing guide](plugins/engineering-writing/skills/engineering-writing/WRITING.md) for documentation, change summaries, work messages, and chat replies. Shared rules live in the guide; deliverable-specific rules live in its focused references. The plugin README covers installation of the complete skill folder, including the guide, references, and agent metadata.
+- **Engineering writing** covers documentation, change summaries, work messages and chat replies. [Writing guide](plugins/engineering-writing/skills/engineering-writing/WRITING.md)
+- **Architectural reduction review** checks whether a design can meet its current requirements with a smaller change and traces what can be removed when a proposal is rejected. [Review procedure](plugins/engineering-writing/skills/architectural-reduction-review/SKILL.md)
 
-Edit the owning guide or reference inside the skill and follow the plugin's [Test and maintain](plugins/engineering-writing/README.md#test-and-maintain) procedure to validate changes.
+See the plugin README for installation and validation instructions. [Engineering writing plugin](plugins/engineering-writing/README.md)
 
 ## What's in the repo
 
-- `AGENTS.md` holds the top-level rules, routes conditional procedures to `references/`, and routes writing to the engineering-writing skill. It names `CODE_STYLE.md` before writing code, `CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md` before a code review, and `SKILL_AUTHORING.md` before editing a skill.
+- `AGENTS.md` holds the top-level rules and routes tasks to the relevant skills and references. It names `CODE_STYLE.md` before writing code, `CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md` before a code review, and `SKILL_AUTHORING.md` before editing a skill.
 - `RTK.md` configures RTK, a command-output filter that shortens shell output to save tokens.
 - `plugins/engineering-writing/skills/engineering-writing/WRITING.md` holds the skill's prose rules and revision requirements.
 - `CODE_STYLE.md` has language-agnostic defaults for writing and refactoring code, with test-authoring rules in `code-style/testing.md`.
