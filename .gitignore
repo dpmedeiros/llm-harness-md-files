@@ -1,10 +1,1 @@
-dist/
-!/*.md
-!/.gitignore
-!/voice-fingerprint.sanitized.json
-
-# Shared task procedures and test-authoring rules.
-!/references/
-!/references/implementation.md
-!/references/clarification.md
-!/code-style/
+.claude/
