@@ -6,13 +6,24 @@ Personal global instructions for Claude Code and other agent harnesses. The repo
 
 Install Engineering writing and Architectural reduction review from the standalone plugin repository. [Installation instructions](https://github.com/dpmedeiros/agent-engineering-writing-plugin#install-the-skills)
 
+## Install
+
+Run `./install.sh` from the repo root. It links `AGENTS.md` and the `dpmedeiros-llm-harness/` directory into `~/.claude` and makes sure `~/.claude/CLAUDE.md` holds the line `@AGENTS.md`. Without that import, Claude Code loads `~/.claude/AGENTS.md` only in repos that have no `CLAUDE.md` of their own. To install into another Claude Code config directory, pass it: `./install.sh <dir>`.
+
+Rerunning is safe, and each run prints one line per entry:
+
+- **Links:** `unchanged` when already correct, `linked` when created or replaced. A wrong or dangling symlink is replaced.
+- **`CLAUDE.md`:** `created` when missing, `updated` when the import line was appended (the rest of the file is kept), `unchanged` when it already has the line.
+- **Refusal:** the script exits 1 without changing anything when either link name is a real file or directory, when `CLAUDE.md` is a directory or a symlink, or when `CLAUDE.md` needs the import line but isn't writable.
+
+`sh tests/install_test.sh` runs the script's tests against temporary directories.
+
 ## What's in the repo
 
-- `AGENTS.md` holds the top-level rules and routes tasks to the relevant skills and references. It names `CODE_STYLE.md` before writing code, `CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md` before a code review, and `SKILL_AUTHORING.md` before editing a skill.
-- `RTK.md` configures RTK, a command-output filter that shortens shell output to save tokens.
-- `CODE_STYLE.md` has language-agnostic defaults for writing and refactoring code, with test-authoring rules in `code-style/testing.md`.
-- `CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md` are cribbed summaries from github (original source forgotten) of the two Robert C. Martin books, used as review checklists.
-- `SKILL_AUTHORING.md` has the rules for writing Claude Code skill files.
+- `AGENTS.md` holds the top-level rules and routes tasks to the relevant skills and to the docs in `dpmedeiros-llm-harness/`. It names `CODE_STYLE.md` before writing code, `CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md` before a code review, and `SKILL_AUTHORING.md` before editing a skill.
+- `dpmedeiros-llm-harness/CODE_STYLE.md` has language-agnostic defaults for writing and refactoring code, with test-authoring rules in `dpmedeiros-llm-harness/code-style/testing.md`.
+- `dpmedeiros-llm-harness/CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md` are cribbed summaries from github (original source forgotten) of the two Robert C. Martin books, used as review checklists.
+- `dpmedeiros-llm-harness/SKILL_AUTHORING.md` has the rules for writing Claude Code skill files.
 - `voice-fingerprint.sanitized.json` is the voice fingerprint described below.
 
 ## Voice fingerprint
