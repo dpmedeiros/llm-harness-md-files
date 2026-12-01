@@ -1,6 +1,6 @@
 # llm-harness-md-files
 
-Personal global instructions for Claude Code and other agent harnesses. The repository includes guidance for writing, reviewing and styling code and a statistical fingerprint of my writing voice.
+Personal global instructions for coding agents. The instructions and docs are plain Markdown that any harness reading `AGENTS.md` can use. `install.sh` installs them into any config directory; the `CLAUDE.md` it writes matters only to Claude Code. The repository includes guidance for writing, reviewing and styling code and a statistical fingerprint of my writing voice.
 
 ## Engineering writing plugin
 
@@ -8,7 +8,11 @@ Install Engineering writing and Architectural reduction review from the standalo
 
 ## Install
 
-Run `./install.sh` from the repo root. It links `AGENTS.md` and the `dpmedeiros-llm-harness/` directory into `~/.claude` and makes sure `~/.claude/CLAUDE.md` holds the line `@AGENTS.md`. Without that import, Claude Code loads `~/.claude/AGENTS.md` only in repos that have no `CLAUDE.md` of their own. To install into another Claude Code config directory, pass it: `./install.sh <dir>`.
+Every harness needs the same two links in its config directory: `AGENTS.md` and the `dpmedeiros-llm-harness/` directory it points to. The paths in `AGENTS.md` are relative to its own directory, so the two must sit side by side.
+
+### Claude Code
+
+Run `./install.sh` from the repo root. It makes both links in `~/.claude` and makes sure `~/.claude/CLAUDE.md` holds the line `@AGENTS.md`. Without that import, Claude Code loads `~/.claude/AGENTS.md` only in repos that have no `CLAUDE.md` of their own. To install into another Claude Code config directory, pass it: `./install.sh <dir>`.
 
 Rerunning is safe, and each run prints one line per entry:
 
@@ -17,6 +21,10 @@ Rerunning is safe, and each run prints one line per entry:
 - **Refusal:** the script exits 1 without changing anything when either link name is a real file or directory, when `CLAUDE.md` is a directory or a symlink, or when `CLAUDE.md` needs the import line but isn't writable.
 
 `sh tests/install_test.sh` runs the script's tests against temporary directories.
+
+### Other agents
+
+Run `./install.sh <config-dir>` with the harness's config directory. It makes the same two links, and the `CLAUDE.md` it also writes there is harmless, because only Claude Code reads it. It refuses when a real file or directory is already at `AGENTS.md` or `dpmedeiros-llm-harness`, so move an existing `AGENTS.md` aside first. If the harness reads its global instructions from a different file name, link `AGENTS.md` under that name too. The script's tests cover arbitrary directories, but it hasn't been tried with another harness.
 
 ## What's in the repo
 
