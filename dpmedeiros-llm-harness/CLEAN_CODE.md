@@ -14,6 +14,7 @@ _____________________________________
 4. Prevent over-configurability.
 5. Use dependency injection.
 6. Follow Law of Demeter. A class should know only its direct dependencies.
+7. Follow the single responsibility principle. Give every function, class and module one responsibility and one reason to change, and split a module whose parts change for unrelated reasons. The full rule is in [CODE_STYLE.md](CODE_STYLE.md#single-responsibility-principle).
 
 ## Understandability tips
 1. Be consistent. If you do something a certain way, do all similar things in the same way.
@@ -85,3 +86,4 @@ _____________________________________
 4. Needless Complexity.
 5. Needless Repetition.
 6. Opacity. The code is hard to understand.
+7. Mixed responsibilities. A module changes for unrelated reasons, or you need "and" to describe what it does.

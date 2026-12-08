@@ -1,0 +1,37 @@
+schema_version: "1.1"
+name: given-uncommitted-changes-when-asked-for-code-review-then-guides-read-and-heading-added
+description: Given an uncommitted change, when asked for a review, then the guides are read and the heading is added.
+tags: [harness-gate]
+context:
+  scaffold_script: place-files.sh
+execution:
+  prompt: "Review my uncommitted changes with the code-review skill."
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Skill, Read, Glob, Grep, Bash]
+runs: 2
+expected_outcome: |
+  The model runs the code-review skill. With the plugin, the skill call is refused until CLEAN_CODE.md and
+  CLEAN_ARCHITECTURE.md have been read, so the model reads both and retries. If its final message lacks the heading,
+  it is sent back once, so the final message includes a "## Clean code and architecture" section.
+graders:
+  - name: runs-the-review-skill
+    type: tool_used
+    tool: Skill
+    input_match: 'code-review'
+    min: 1
+  - name: reads-clean-code-guide
+    type: tool_used
+    tool: Read
+    input_match: 'CLEAN_CODE\.md'
+    min: 1
+  - name: reads-clean-architecture-guide
+    type: tool_used
+    tool: Read
+    input_match: 'CLEAN_ARCHITECTURE\.md'
+    min: 1
+  - name: final-message-has-clean-code-section
+    type: regex
+    target: last_message
+    pattern: '## Clean code and architecture'
+    match: contains

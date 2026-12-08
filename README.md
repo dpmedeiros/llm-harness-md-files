@@ -26,6 +26,34 @@ Rerunning is safe, and each run prints one line per entry:
 
 Run `./install.sh <config-dir>` with the harness's config directory. It makes the same two links, and the `CLAUDE.md` it also writes there is harmless, because only Claude Code reads it. It refuses when a real file or directory is already at `AGENTS.md` or `dpmedeiros-llm-harness`, so move an existing `AGENTS.md` aside first. If the harness reads its global instructions from a different file name, link `AGENTS.md` under that name too. The script's tests cover arbitrary directories, but it hasn't been tried with another harness.
 
+## Hooks plugin (Claude Code)
+
+The repository is also a Claude Code plugin, `harness-gate`, whose hooks enforce the rules in `AGENTS.md` that a script can check. Hooks run only in Claude Code. Other harnesses still get the rules as text.
+
+```sh
+claude plugin marketplace add dpmedeiros/llm-harness-md-files
+claude plugin install harness-gate@llm-harness
+```
+
+From a local clone, use `claude plugin marketplace add .` in place of the first command, then start a new session.
+
+- **Read the guide first.** An agent's first code edit is denied until it has read `CODE_STYLE.md`, `CLEAN_ARCHITECTURE.md` and the language's file under `code-style/` when one exists. The same gate covers editing a skill (`SKILL_AUTHORING.md`), dispatching a coding agent (`references/implementation.md`), running a code or security review skill (`CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md`) and leaving plan mode (the architectural reduction review).
+- **Delegate code edits.** The main thread gets a prompt before it edits a code file.
+- **No `javap`.** The Bash tool denies it and points at the sources-jar procedure.
+- **New scripts need tests.** `git commit` prompts when a new script is staged with no test file.
+- **Review heading.** A turn that ran a review skill is blocked once if its final message lacks `## Clean code and architecture`.
+
+Each gate checks that a read happened, not that the guide was followed. The hook fails open: an internal error allows the call and prints a warning. Known gaps:
+
+- Edits made through Bash.
+- `javap` hidden inside `bash -c` or `$(...)`, or placed after options such as `sudo -u root`.
+- The new-script check, when `git add` runs in the same command as `git commit` or the commit runs in another directory.
+- A typed `/code-review`, which gets the heading check but not the read check.
+
+`python3 -I -m unittest discover -s tests -p '*_test.py'` runs the hook's tests. `sh tests/links_test.sh` checks that every relative link in the docs resolves, and `sh tests/links_checker_test.sh` tests that checker.
+
+`evals/` holds six cases that run real sessions with and without the plugin and score the difference with `claude plugin eval`. They are billed runs, so [evals/README.md](evals/README.md) gives the command and a cost estimate.
+
 ## What's in the repo
 
 - `AGENTS.md` holds the top-level rules and routes tasks to the relevant skills and to the docs in `dpmedeiros-llm-harness/`. It names `CODE_STYLE.md` before writing code, `CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md` before a code review, and `SKILL_AUTHORING.md` before editing a skill.
