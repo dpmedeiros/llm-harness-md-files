@@ -52,6 +52,8 @@ Each gate checks that a read happened, not that the guide was followed. The hook
 
 `python3 -I -m unittest discover -s tests -p '*_test.py'` runs the hook's tests. `sh tests/links_test.sh` checks that every relative link in the docs resolves, and `sh tests/links_checker_test.sh` tests that checker.
 
+`evals/` holds six cases that run real sessions with and without the plugin and score the difference with `claude plugin eval`. They are billed runs, so [evals/README.md](evals/README.md) gives the command and a cost estimate.
+
 ## What's in the repo
 
 - `AGENTS.md` holds the top-level rules and routes tasks to the relevant skills and to the docs in `dpmedeiros-llm-harness/`. It names `CODE_STYLE.md` before writing code, `CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md` before a code review, and `SKILL_AUTHORING.md` before editing a skill.
