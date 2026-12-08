@@ -4,7 +4,7 @@
 
 `AGENTS.md` and the docs it links hold rules written for any coding agent. A few of them have an observable trigger (a tool call, a file path, a command) and a condition a script can check, so a hook can enforce them instead of relying on the model to remember. Build a Codex plugin that enforces those rules.
 
-The Claude Code version of this plugin already exists in this repo: `hooks/harness_gate.py` (the rule table and the `decide_*` functions), `hooks/hooks.json`, `.claude-plugin/` and the tests in `tests/harness_gate_*_test.py`. Read them before you start. Reuse the rule table and decision functions behind a small Codex adapter; write only the Codex parts (event parsing, output format, registration, packaging). What the Claude Code build observed about its hooks is a hint to check against Codex's documented behavior, not a fact about Codex.
+The Claude Code version of this plugin already exists in this repo. Under `hooks/` are four entry scripts (`record.py`, `read_gate.py`, `shell_guard.py`, `review_heading.py`) registered in `hooks/hooks.json`, and the shared modules they import: `gate_rules.py` (rule tables), `ledger_state.py` and `ledger_store.py` (the read ledger's logic and its storage), `shell_commands.py` (the command parser) and `hook_io.py` (the stdin and stdout protocol). `.claude-plugin/` packages it and the `tests/*_test.py` files cover it. Read them before you start. Reuse the shared modules and decision functions behind a small Codex adapter; write only the Codex parts (event parsing, output format, registration, packaging). What the Claude Code build observed about its hooks is a hint to check against Codex's documented behavior, not a fact about Codex.
 
 Every gate is a proxy. A hook can prove that a file was read or a path matched. It can't prove the guide was followed.
 
@@ -74,14 +74,14 @@ What the Claude Code build observed (version 2.1.321). Check each against Codex 
 
 ## Design
 
-- **One script, one rule table.** The rules share one pattern: trigger, then a required read. Don't write a hook per rule.
+- **One rule table, one module per concern.** The read gates share one pattern, trigger then a required read, so they share a table. Keep every module to one reason to change: the rule tables, the ledger's logic, its storage, the shell parser and the hook protocol are separate modules. Register one script per event and tool route, so the hook configuration shows which rule runs when and a guard can be turned off on its own.
 - **Core and adapter.** Keep the rule table and `decide_*` functions free of any harness's stdin or stdout format. A thin adapter per harness parses events and prints decisions.
 - **Ledger.** After-tool events record what each agent has read or invoked, keyed by session and agent (`main` when there is no agent id). Before-tool events read the calling agent's record. Use only fields the docs define. Make the ledger append-only: parallel tool calls fire parallel hooks, and a read-modify-write file loses entries.
 - **Match reads by path suffix**, such as `dpmedeiros-llm-harness/CODE_STYLE.md`, so a read through the installed link and a read of the plugin copy both count.
 - **Scope the review marker to one turn.** Otherwise every later turn in the session is blocked after a single review.
 - **Denials name the file and its path**, so the model reads it and retries.
 - **Fail open, visibly.** These gates are discipline aids, not security controls.
-- **Stdlib only.** Python 3 parseable under 3.9, unless Codex hooks need another language. Reuse the Claude Code build's shell-command parser, `bash_segments`: it splits on command separators, respects quotes, comments and line continuations, blanks heredoc bodies, drops redirections and strips `sudo`, `env` and `VAR=val` prefixes. Its known gaps (`bash -c "..."`, `$(...)`, options after `sudo`) carry over.
+- **Stdlib only.** Python 3 parseable under 3.9, unless Codex hooks need another language. Reuse the Claude Code build's shell-command parser, `bash_segments` in `hooks/shell_commands.py`: it splits on command separators, respects quotes, comments and line continuations, blanks heredoc bodies, drops redirections and strips `sudo`, `env` and `VAR=val` prefixes. Its known gaps (`bash -c "..."`, `$(...)`, options after `sudo`) carry over.
 - **Packaging** mirrors the writing plugin: `.agents/plugins/marketplace.json` and a root `plugin.json`, plus wherever Codex expects hooks.
 
 ## Defaults the owner already chose
@@ -105,10 +105,10 @@ Keep these unless a Step 0 finding forces a change, and ask only then.
 ## Steps
 
 0. **Capability check**, as above.
-1. **Read the Claude Code plugin** in this repo: its rule table, `decide_*` functions, ledger and tests. Keep the core as it is and add the Codex adapter beside it.
+1. **Read the Claude Code plugin** in this repo: its rule tables (shared ones in `gate_rules.py`, the read gate's in `read_gate.py`), the `decide_*` functions in the entry scripts, the ledger modules and the tests. Keep the core as it is and add the Codex adapter beside it.
 2. **Tests first.** A test-writing agent writes `unittest` tests named `given_<context>_when_<action>_then_<outcome>`. Include cases that must not trigger: `grep javap notes.txt`, a `.md` edit, a read of the wrong file, a second turn after a review. Run them and show the failure.
 3. **Implement.** A second agent writes the script and hook registration to pass the tests without changing them.
-4. **Fix and review.** A third agent handles failures and review findings. A read-only reviewer checks the result against "One script, one rule table" and the capability findings.
+4. **Fix and review.** A third agent handles failures and review findings. A read-only reviewer checks the result against the guides in `AGENTS.md` and the capability findings, and its brief names no suspected defects.
 5. **Links test.** Already in the repo (`tests/links_test.sh` and its tests). Run it and don't rebuild it.
 6. **Docs.** Add a README section for installing the Codex plugin. `AGENTS.md` and `references/implementation.md` already carry the shared guidance changes.
 7. **Writing plugin.** Add the row 10 session-start instruction for Codex to `agent-engineering-writing-plugin`. The skill's "Read the guide" step and `WRITING.md` line 8 are already conditional in the Claude Code change there, so check that wording still reads correctly for Codex. State the per-session token cost in the PR.

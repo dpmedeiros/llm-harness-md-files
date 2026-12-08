@@ -1,0 +1,442 @@
+"""Tests for `shell_guard`: the javap rule, the git commit rule and `handle_shell_guard`, which needs no ledger."""
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if TESTS_DIR not in sys.path:
+    sys.path.insert(0, TESTS_DIR)
+
+import gate_test_support as support  # noqa: E402
+
+ADDED_SCRIPT = ("A", "src/app.py")
+MODIFIED_NOTES = ("M", "docs/notes.md")
+JAVA_FILE = "/work/project/src/Service.java"
+
+JAVAP_COMMANDS = (
+    "javap Foo",
+    "javap -c Foo",
+    "/usr/bin/javap Foo",
+    "cd lib && javap Foo",
+    "cd /tmp && javap Foo",
+    "echo done; javap Foo",
+    "ls | javap Foo",
+    "ls | javap",
+    "sudo javap Foo",
+    "FOO=1 javap Foo",
+    "JAVA_HOME=/opt/jdk javap Foo",
+    "echo \"a;b\" && javap Foo",
+    "cat <<EOF\nnotes\nEOF\njavap Foo",
+)
+
+NON_JAVAP_COMMANDS = (
+    "grep javap notes.txt",
+    'echo "javap"',
+    "ls javap-notes",
+    "echo javap",
+    "git log --grep javap",
+    "cat <<EOF\njavap Foo\nEOF\n",
+    "cat /usr/bin/javap",
+)
+
+CONTINUED_JAVAP_COMMAND = "cd x && \\\n javap Foo"
+CONTINUED_COMMIT_COMMANDS = (
+    "git add . && \\\n git commit -m x",
+    "git \\\n commit -m x",
+)
+
+COMMIT_MESSAGE_WITH_QUOTE_IN_HEREDOC = "git commit -m \"$(cat <<'EOF'\nA 12\" pipe\njavap is denied\nEOF\n)\""
+
+COMMENT_WITH_APOSTROPHE_THEN_JAVAP = "# check the file's contents\nls\njavap X"
+COMMENT_HIDING_JAVAP = "ls # note; javap"
+HASH_INSIDE_A_WORD_THEN_JAVAP = "echo foo#bar; javap X"
+
+COMMIT_COMMANDS = (
+    'git commit -m "msg"',
+    "git -C /work/project commit -m msg",
+    "git -c user.name=tester commit -m msg",
+    "git -C /work/project -c core.editor=true commit",
+    "cd /work/project && git commit -m msg",
+    "git add -A; git commit -m msg",
+    "/usr/bin/git commit -m msg",
+    "sudo git commit -m msg",
+)
+
+NOT_COMMIT_COMMANDS = (
+    "git status",
+    "git add -A",
+    "git push origin main",
+    "git log --oneline",
+    "git commit-graph write",
+    'echo "git commit"',
+    "grep commit notes.txt",
+)
+
+STAGED_TEST_FILES = (
+    ("A", "tests/app_check.py"),
+    ("A", "test/app_check.py"),
+    ("M", "tests/app_check.py"),
+    ("A", "src/test_app.py"),
+    ("A", "src/app_test.py"),
+    ("A", "src/app.test.js"),
+    ("A", "src/app.spec.ts"),
+    ("A", "src/AppTest.java"),
+    ("A", "src/AppTests.java"),
+    ("M", "src/AppTest.java"),
+)
+
+STAGED_ADDED_TEST_FILES_ONLY = (
+    ("A", "tests/app_check.py"),
+    ("A", "tests/fixtures/run.sh"),
+    ("A", "src/test_app.py"),
+    ("A", "src/app_test.py"),
+    ("A", "src/app.test.js"),
+    ("A", "src/app.spec.ts"),
+    ("A", "src/AppTest.java"),
+    ("A", "src/AppTests.java"),
+)
+
+NON_CODE_ADDITIONS = (
+    ("A", "docs/guide.md"),
+    ("A", "config/app.json"),
+    ("A", "ci/pipeline.yml"),
+    ("A", "pyproject.toml"),
+    ("A", "notes.txt"),
+)
+
+TEST_LOOKALIKE_SCRIPTS = (
+    ("A", "src/testament.py"),
+    ("A", "src/protests/run.sh"),
+    ("A", "src/tester/run.sh"),
+)
+
+
+class JavapRuleTest(support.GateTestCase):
+    def test_given_javap_as_a_command_word_when_decided_then_it_is_denied_with_the_sources_jar_hint(self):
+        for command in JAVAP_COMMANDS:
+            with self.subTest(command=command):
+                # Given
+                event = support.pre_bash(command)
+
+                # When
+                decision = self.decide_shell(event)
+
+                # Then
+                self.assert_decision(decision, "deny")
+                self.assertIn("sources jar", decision.reason)
+
+    def test_given_commands_that_only_mention_javap_when_decided_then_there_is_no_opinion(self):
+        for command in NON_JAVAP_COMMANDS:
+            with self.subTest(command=command):
+                # Given
+                event = support.pre_bash(command)
+
+                # When
+                decision = self.decide_shell(event)
+
+                # Then
+                self.assertIsNone(decision)
+
+    def test_given_a_subagent_when_it_runs_javap_then_it_is_denied(self):
+        # Given
+        event = support.pre_bash("javap -c Foo", actor=support.SUBAGENT)
+
+        # When
+        decision = self.decide_shell(event)
+
+        # Then
+        self.assert_decision(decision, "deny")
+
+
+class GitCommitRuleTest(support.GateTestCase):
+    def test_given_a_staged_new_script_without_a_test_when_committing_then_it_asks(self):
+        for command in COMMIT_COMMANDS:
+            with self.subTest(command=command):
+                # Given
+                event = support.pre_bash(command)
+
+                # When
+                decision = self.decide_shell(event, staged=[ADDED_SCRIPT])
+
+                # Then
+                self.assert_decision(decision, "ask")
+
+    def test_given_a_staged_new_script_and_a_staged_test_file_when_committing_then_there_is_no_opinion(self):
+        for test_file in STAGED_TEST_FILES:
+            with self.subTest(test_file=test_file):
+                # Given
+                event = support.pre_bash('git commit -m "msg"')
+
+                # When
+                decision = self.decide_shell(event, staged=[ADDED_SCRIPT, test_file])
+
+                # Then
+                self.assertIsNone(decision)
+
+    def test_given_only_added_test_files_when_committing_then_they_are_not_treated_as_scripts(self):
+        for staged_file in STAGED_ADDED_TEST_FILES_ONLY:
+            with self.subTest(staged_file=staged_file):
+                # Given
+                event = support.pre_bash('git commit -m "msg"')
+
+                # When
+                decision = self.decide_shell(event, staged=[staged_file])
+
+                # Then
+                self.assertIsNone(decision)
+
+    def test_given_only_a_modified_script_when_committing_then_there_is_no_opinion(self):
+        # Given
+        event = support.pre_bash('git commit -m "msg"')
+
+        # When
+        decision = self.decide_shell(event, staged=[("M", "src/app.py")])
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_only_new_non_code_files_when_committing_then_there_is_no_opinion(self):
+        for staged_file in NON_CODE_ADDITIONS:
+            with self.subTest(staged_file=staged_file):
+                # Given
+                event = support.pre_bash('git commit -m "msg"')
+
+                # When
+                decision = self.decide_shell(event, staged=[staged_file])
+
+                # Then
+                self.assertIsNone(decision)
+
+    def test_given_nothing_staged_when_committing_then_there_is_no_opinion(self):
+        # Given
+        event = support.pre_bash('git commit -m "msg"')
+
+        # When
+        decision = self.decide_shell(event, staged=[])
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_a_staged_new_script_when_the_command_is_not_a_commit_then_there_is_no_opinion(self):
+        for command in NOT_COMMIT_COMMANDS:
+            with self.subTest(command=command):
+                # Given
+                event = support.pre_bash(command)
+
+                # When
+                decision = self.decide_shell(event, staged=[ADDED_SCRIPT])
+
+                # Then
+                self.assertIsNone(decision)
+
+    def test_given_new_scripts_with_test_like_names_that_are_not_tests_when_committing_then_it_asks(self):
+        for staged_file in TEST_LOOKALIKE_SCRIPTS:
+            with self.subTest(staged_file=staged_file):
+                # Given
+                event = support.pre_bash('git commit -m "msg"')
+
+                # When
+                decision = self.decide_shell(event, staged=[staged_file])
+
+                # Then
+                self.assert_decision(decision, "ask")
+
+    def test_given_a_commit_message_passed_as_a_heredoc_when_a_new_script_is_staged_then_it_asks(self):
+        # Given
+        command = "git commit -m \"$(cat <<'EOF'\nAdd script; with && punctuation\n\nBody line\nEOF\n)\""
+        event = support.pre_bash(command)
+
+        # When
+        decision = self.decide_shell(event, staged=[ADDED_SCRIPT])
+
+        # Then
+        self.assert_decision(decision, "ask")
+
+    def test_given_a_subagent_with_a_staged_new_script_when_committing_then_it_asks(self):
+        # Given
+        event = support.pre_bash('git commit -m "msg"', actor=support.SUBAGENT)
+
+        # When
+        decision = self.decide_shell(event, staged=[ADDED_SCRIPT])
+
+        # Then
+        self.assert_decision(decision, "ask")
+
+
+class LineContinuationTest(support.GateTestCase):
+    def test_given_a_line_continuation_before_javap_when_decided_then_it_is_denied_with_the_sources_jar_hint(self):
+        # Given
+        event = support.pre_bash(CONTINUED_JAVAP_COMMAND)
+
+        # When
+        decision = self.decide_shell(event)
+
+        # Then
+        self.assert_decision(decision, "deny")
+        self.assertIn("sources jar", decision.reason)
+
+    def test_given_a_line_continuation_in_a_commit_when_a_new_script_is_staged_then_it_asks(self):
+        for command in CONTINUED_COMMIT_COMMANDS:
+            with self.subTest(command=command):
+                # Given
+                event = support.pre_bash(command)
+
+                # When
+                decision = self.decide_shell(event, staged=[ADDED_SCRIPT])
+
+                # Then
+                self.assert_decision(decision, "ask")
+
+
+class HeredocInCommandSubstitutionTest(support.GateTestCase):
+    def test_given_a_quote_inside_a_nested_heredoc_when_only_docs_are_staged_then_the_message_text_is_not_denied(self):
+        # Given
+        event = support.pre_bash(COMMIT_MESSAGE_WITH_QUOTE_IN_HEREDOC)
+
+        # When
+        decision = self.decide_shell(event, staged=[MODIFIED_NOTES])
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_a_quote_inside_a_nested_heredoc_when_a_new_script_is_staged_then_it_asks_instead_of_denying(self):
+        # Given
+        event = support.pre_bash(COMMIT_MESSAGE_WITH_QUOTE_IN_HEREDOC)
+
+        # When
+        decision = self.decide_shell(event, staged=[ADDED_SCRIPT])
+
+        # Then
+        self.assert_decision(decision, "ask")
+        self.assertNotIn("sources jar", decision.reason)
+
+
+class CommentTest(support.GateTestCase):
+    def test_given_an_apostrophe_in_a_comment_when_javap_follows_on_a_later_line_then_it_is_denied(self):
+        # Given
+        event = support.pre_bash(COMMENT_WITH_APOSTROPHE_THEN_JAVAP)
+
+        # When
+        decision = self.decide_shell(event)
+
+        # Then
+        self.assert_decision(decision, "deny")
+        self.assertIn("sources jar", decision.reason)
+
+    def test_given_javap_after_a_hash_that_starts_a_word_when_decided_then_there_is_no_opinion(self):
+        # Given
+        event = support.pre_bash(COMMENT_HIDING_JAVAP)
+
+        # When
+        decision = self.decide_shell(event)
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_a_hash_inside_a_word_when_javap_follows_then_the_rest_of_the_command_is_still_checked(self):
+        # Given
+        event = support.pre_bash(HASH_INSIDE_A_WORD_THEN_JAVAP)
+
+        # When
+        decision = self.decide_shell(event)
+
+        # Then
+        self.assert_decision(decision, "deny")
+        self.assertIn("sources jar", decision.reason)
+
+
+class RedirectionTest(support.GateTestCase):
+    def test_given_a_redirection_target_named_javap_when_decided_then_there_is_no_opinion(self):
+        # Given
+        event = support.pre_bash("ls &>/some/javap")
+
+        # When
+        decision = self.decide_shell(event)
+
+        # Then
+        self.assertIsNone(decision)
+
+
+class HandleShellGuardTest(support.GateTestCase):
+    def handle_without_a_temp_directory_footprint(self, event, staged=()):
+        """Handle the event with the temp directory pointed at an empty folder; return the output and what it holds."""
+        sandbox = os.path.join(self.workdir, "sandbox")
+        os.makedirs(sandbox)
+        with mock.patch.object(tempfile, "tempdir", sandbox):
+            output = self.handle_shell(event, staged=staged)
+        return output, os.listdir(sandbox)
+
+    def test_given_javap_when_handled_then_the_output_is_a_pre_tool_use_deny_with_the_sources_jar_hint(self):
+        # Given
+        event = support.pre_bash("javap -c Foo")
+
+        # When
+        output = self.handle_shell(event)
+
+        # Then
+        self.assert_pre_tool_use_output(output, "deny")
+        self.assertIn("sources jar", output["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_given_a_new_script_is_staged_when_the_main_thread_commits_then_the_staged_lookup_drives_an_ask(self):
+        # Given
+        event = support.pre_bash('git commit -m "msg"')
+
+        # When
+        output = self.handle_shell(event, staged=[ADDED_SCRIPT])
+
+        # Then
+        self.assert_pre_tool_use_output(output, "ask")
+
+    def test_given_a_harmless_command_when_handled_then_nothing_is_returned(self):
+        # Given
+        event = support.pre_bash("ls -l")
+
+        # When
+        output = self.handle_shell(event, staged=[ADDED_SCRIPT])
+
+        # Then
+        self.assertIsNone(output)
+
+    def test_given_events_for_other_tools_when_handled_then_they_are_ignored(self):
+        # Given an edit, an agent dispatch, a skill call and a plan exit, none of them a Bash call
+        events = (
+            support.pre_edit(JAVA_FILE),
+            support.pre_agent("general-purpose"),
+            support.pre_skill("code-review"),
+            support.pre_exit_plan_mode(),
+        )
+        for event in events:
+            with self.subTest(tool_name=event["tool_name"]):
+                # When
+                output = self.handle_shell(event, staged=[ADDED_SCRIPT])
+
+                # Then
+                self.assertIsNone(output)
+
+    def test_given_no_ledger_and_no_docs_root_when_javap_is_handled_then_it_is_denied_and_nothing_is_written(self):
+        # Given
+        event = support.pre_bash("javap -c Foo")
+
+        # When
+        output, created = self.handle_without_a_temp_directory_footprint(event)
+
+        # Then
+        self.assert_pre_tool_use_output(output, "deny")
+        self.assertEqual([], created)
+
+    def test_given_no_ledger_and_no_docs_root_when_a_commit_is_handled_then_it_asks_and_nothing_is_written(self):
+        # Given
+        event = support.pre_bash('git commit -m "msg"')
+
+        # When
+        output, created = self.handle_without_a_temp_directory_footprint(event, staged=[ADDED_SCRIPT])
+
+        # Then
+        self.assert_pre_tool_use_output(output, "ask")
+        self.assertEqual([], created)
+
+
+if __name__ == "__main__":
+    unittest.main()

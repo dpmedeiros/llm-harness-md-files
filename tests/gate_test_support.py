@@ -1,16 +1,18 @@
-"""Shared fixtures for the harness gate tests.
+"""Shared fixtures for the hook tests.
 
-The suite runs under ``python3 -I``, which drops the working directory from ``sys.path``. The hooks directory is
-added here, and ``harness_gate`` is imported lazily, so a missing module fails each test on its own instead of
-breaking test collection.
+The suite runs under ``python3 -I``, which drops the working directory from ``sys.path``. ``load_module`` adds the
+hooks directory and imports a module on first use, so a missing module fails each test on its own instead of breaking
+test collection.
 
-State is never built by hand: tests feed synthetic events through ``ledger_entries`` and ``state_from_entries``.
+State is never built by hand: tests feed synthetic events through ``ledger_entries`` and ``state_from_entries``, or
+record events with ``handle_record`` and let the handlers load them back from the ledger directory.
 """
 import collections
 import importlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -18,8 +20,8 @@ import unittest
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(TESTS_DIR)
 HOOKS_DIR = os.path.join(REPO_ROOT, "hooks")
-SCRIPT_PATH = os.path.join(HOOKS_DIR, "harness_gate.py")
 DOCS_DIR_NAME = "dpmedeiros-llm-harness"
+HEADING = "## Clean code and architecture"
 
 SESSION_ID = "session-1"
 OTHER_SESSION_ID = "session-2"
@@ -35,11 +37,15 @@ OTHER_SUBAGENT = Actor("agent-2", "general-purpose")
 FORK = Actor("fork-1", "fork")
 
 
-def load_gate():
-    """Import the module under test on first use, so each test fails on its own while it is missing."""
+def load_module(name):
+    """Import a module from the hooks directory on first use, so each test fails on its own while it is missing."""
     if HOOKS_DIR not in sys.path:
         sys.path.insert(0, HOOKS_DIR)
-    return importlib.import_module("harness_gate")
+    return importlib.import_module(name)
+
+
+def script_path(script_name):
+    return os.path.join(HOOKS_DIR, script_name)
 
 
 def event_of(hook_event_name, actor, prompt_id, session_id, **fields):
@@ -74,6 +80,10 @@ def post_report_findings(actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID)
 
 def post_bash(command, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
     return tool_event("PostToolUse", "Bash", {"command": command}, actor, prompt_id, session_id)
+
+
+def post_other_tool(tool_name, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
+    return tool_event("PostToolUse", tool_name, {"pattern": "anything"}, actor, prompt_id, session_id)
 
 
 def slash_command(name, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID, expansion_type="slash_command"):
@@ -125,11 +135,19 @@ def staged_lookup_of(*entries):
     return lookup
 
 
+def files_under(directory):
+    """Every file below the directory, or an empty list when the directory does not exist."""
+    found = []
+    for current, _, names in os.walk(directory):
+        found.extend(os.path.join(current, name) for name in names)
+    return found
+
+
 class GateTestCase(unittest.TestCase):
-    """Temporary ledger and docs roots, plus helpers that call the gate through events."""
+    """Temporary ledger and docs roots, plus helpers that call the hook modules through events."""
 
     def setUp(self):
-        self.workdir = os.path.realpath(tempfile.mkdtemp(prefix="harness-gate-test-"))
+        self.workdir = os.path.realpath(tempfile.mkdtemp(prefix="hook-test-"))
         self.addCleanup(shutil.rmtree, self.workdir, ignore_errors=True)
         self.docs_root = os.path.join(self.workdir, DOCS_DIR_NAME)
         os.makedirs(self.docs_root)
@@ -151,22 +169,35 @@ class GateTestCase(unittest.TestCase):
         return [post_read(path, actor, prompt_id) for path in self.docs_paths(*relatives)]
 
     def state_after(self, *events):
-        gate = load_gate()
+        ledger_state = load_module("ledger_state")
         entries = []
         for event in events:
-            entries.extend(gate.ledger_entries(event))
-        return gate.state_from_entries(entries)
+            entries.extend(ledger_state.ledger_entries(event))
+        return ledger_state.state_from_entries(entries)
 
-    def decide_pre(self, event, after=(), staged=()):
+    def decide_read(self, event, after=()):
         state = self.state_after(*after)
-        return load_gate().decide_pre_tool_use(event, state, self.docs_root, staged_lookup_of(*staged))
+        return load_module("read_gate").decide_read_gate(event, state, self.docs_root)
 
-    def decide_stop(self, event, after=()):
+    def decide_shell(self, event, staged=()):
+        return load_module("shell_guard").decide_shell_guard(event, staged_lookup_of(*staged))
+
+    def decide_heading(self, event, after=()):
         state = self.state_after(*after)
-        return load_gate().decide_stop(event, state)
+        return load_module("review_heading").decide_review_heading(event, state)
 
-    def handle(self, event, staged=()):
-        return load_gate().handle(event, self.ledger_root, self.docs_root, staged_lookup_of(*staged))
+    def record(self, *events):
+        record = load_module("record")
+        return [record.handle_record(event, self.ledger_root) for event in events]
+
+    def handle_read(self, event):
+        return load_module("read_gate").handle_read_gate(event, self.ledger_root, self.docs_root)
+
+    def handle_shell(self, event, staged=()):
+        return load_module("shell_guard").handle_shell_guard(event, staged_lookup_of(*staged))
+
+    def handle_heading(self, event):
+        return load_module("review_heading").handle_review_heading(event, self.ledger_root)
 
     def ledger_file(self, agent_key, session_id=SESSION_ID):
         return os.path.join(self.ledger_root, session_id, agent_key + ".jsonl")
@@ -188,3 +219,73 @@ class GateTestCase(unittest.TestCase):
     def assert_reason_omits(self, decision, *paths):
         for path in paths:
             self.assertNotIn(path, decision.reason)
+
+    def assert_pre_tool_use_output(self, output, kind):
+        self.assertIsNotNone(output)
+        self.assertEqual({"hookSpecificOutput"}, set(output))
+        decision = output["hookSpecificOutput"]
+        self.assertEqual({"hookEventName", "permissionDecision", "permissionDecisionReason"}, set(decision))
+        self.assertEqual("PreToolUse", decision["hookEventName"])
+        self.assertEqual(kind, decision["permissionDecision"])
+        self.assertTrue(decision["permissionDecisionReason"])
+
+    def assert_stop_block_output(self, output):
+        self.assertIsNotNone(output)
+        self.assertEqual({"decision", "reason"}, set(output))
+        self.assertEqual("block", output["decision"])
+        self.assertIn(HEADING, output["reason"])
+
+
+class ScriptTestCase(GateTestCase):
+    """Runs the real entry scripts as subprocesses, with TMPDIR pointed at the temporary working directory.
+
+    The scripts start the way hooks.json starts them, as `python3 <script>`, with the interpreter's default path. The
+    scripts import the shared modules that sit beside them, so tests that remove that default (`PYTHONSAFEPATH`) pass
+    their own environment. `-B` keeps the interpreter from writing bytecode into the hooks directory.
+    """
+
+    def default_ledger_file(self, agent_key, session_id=SESSION_ID):
+        return os.path.join(self.workdir, "llm-harness-gate", session_id, agent_key + ".jsonl")
+
+    def script_env(self):
+        return dict(os.environ, TMPDIR=self.workdir)
+
+    def run_script(self, script_name, stdin_text, env=None):
+        # Importing first keeps a missing script a ModuleNotFoundError in this test, not an exit code from Python.
+        load_module(os.path.splitext(script_name)[0])
+        return subprocess.run(
+            [sys.executable, "-B", script_path(script_name)],
+            input=stdin_text,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=self.script_env() if env is None else env,
+        )
+
+    def run_script_on(self, script_name, event, env=None):
+        return self.run_script(script_name, json.dumps(event), env)
+
+    def logged_entries(self, agent_key, session_id=SESSION_ID):
+        with open(self.default_ledger_file(agent_key, session_id)) as ledger:
+            return [json.loads(line) for line in ledger.read().splitlines()]
+
+    def assert_failed_open(self, result):
+        self.assertEqual(0, result.returncode, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertTrue(output["systemMessage"])
+        self.assertNotIn("hookSpecificOutput", output)
+        self.assertNotIn("decision", output)
+
+    def assert_silent(self, result):
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", result.stdout.strip())
+
+    def output_of(self, result):
+        self.assertEqual(0, result.returncode, result.stderr)
+        return json.loads(result.stdout)
+
+    def assert_denied_by(self, result, reason_part):
+        decision = self.output_of(result)["hookSpecificOutput"]
+        self.assertEqual("PreToolUse", decision["hookEventName"])
+        self.assertEqual("deny", decision["permissionDecision"])
+        self.assertIn(reason_part, decision["permissionDecisionReason"])
