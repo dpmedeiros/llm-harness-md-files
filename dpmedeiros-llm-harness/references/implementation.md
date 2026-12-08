@@ -12,7 +12,7 @@ Use test-driven development (TDD): write the test first, run it, and observe it 
 
 Each agent pays for everything it reads, so keep handoffs small.
 
-- Give each agent a reading list: the files or line ranges it must read and the files it must not. Paste the specification and the relevant excerpt instead of telling it to read a whole guide when a few lines carry the rule.
+- Give each agent a reading list: the files or line ranges it must read and the files it must not. Paste the specification and the relevant excerpt instead of telling it to read a whole guide when a few lines carry the rule. The exception is the code guides: every agent that edits code reads `CODE_STYLE.md`, `CLEAN_ARCHITECTURE.md` and its language's file under `code-style/` itself.
 - Gather facts every agent needs, such as commands, paths and conventions, once, and pass them in the prompt.
 - Choose the model per role. Use a smaller model for work that follows a precise specification: restating a specification as tests, content integration, lint fixes and mechanical edits. Keep the stronger model for design, ambiguous requirements and review.
 - Resume an agent only for a small correction in its own role. Start a new one when its context is large or the next step belongs to a different role.

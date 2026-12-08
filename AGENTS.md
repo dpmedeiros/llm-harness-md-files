@@ -2,6 +2,8 @@ Avoid sycophancy as part of chains of thought and responses. Give the hard, hone
 
 Paths in this file are relative to the directory containing it.
 
+Read a referenced file once per session, and skip the read when its content is already in your context.
+
 ## JIRA
 Prefer your org's JIRA CLI tool over MCP when one is available
 
@@ -41,6 +43,8 @@ When a proposed mechanism, abstraction, data structure or requirement is rejecte
 ## Code Reviews
 
 Before reviewing code, read [CLEAN_CODE.md](dpmedeiros-llm-harness/CLEAN_CODE.md) for readability, responsibility and duplication checks and [CLEAN_ARCHITECTURE.md](dpmedeiros-llm-harness/CLEAN_ARCHITECTURE.md) for SOLID principles, component responsibilities and dependency rules. Apply those guides to the actual requirements and existing system. For design changes proposed by the review, follow the [design-review procedure](#design-reviews).
+
+When a review skill reports, apply both guides to the same diff and append the findings as their own section, `## Clean code and architecture`. Skip this when the skill already received both guides as standards sources.
 
 ## Inspecting third-party library internals (Java/Maven)
 Don't use `javap` to inspect library bytecode. Instead, download the sources jar and read the
