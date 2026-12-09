@@ -43,14 +43,15 @@ From a local clone, use `claude plugin marketplace add .` in place of the first 
 - **Delegate code edits.** The main thread gets a prompt before it edits a code file.
 - **No `javap`.** The Bash tool denies it and points at the sources-jar procedure.
 - **New scripts need tests.** `git commit` prompts when a new script is staged with no test file.
-- **Review heading.** A turn that ran a review skill is blocked once if its final message lacks `## Clean code and architecture`.
+- **Review heading.** After a review skill runs, the first final message that can carry its findings is blocked once if it lacks `## Clean code and architecture`. A review running in the background is checked when it reports, not when it starts.
 
 Each gate checks that a read happened, not that the guide was followed. The hook fails open: an internal error allows the call and prints a warning. Known gaps:
 
 - Edits made through Bash.
 - `javap` hidden inside `bash -c` or `$(...)`, or placed after options such as `sudo -u root`.
 - The new-script check, when `git add` runs in the same command as `git commit` or the commit runs in another directory.
-- A typed `/code-review`, which gets the heading check but not the read check.
+- A typed `/code-review`, which gets the heading check but not the read check. Run in the background, it has no task id, so the check happens at the next final message instead of when the review reports.
+- A review that finishes or is interrupted during an unrelated turn. The next final message, whatever it covers, is checked once, and the review's own report may go unchecked.
 
 `python3 -I -m unittest discover -s tests -p '*_test.py'` runs the hook's tests. `sh tests/links_test.sh` checks that every relative link in the docs resolves, and `sh tests/links_checker_test.sh` tests that checker.
 

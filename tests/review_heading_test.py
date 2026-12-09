@@ -1,4 +1,10 @@
-"""Tests for `review_heading`: the Stop rule that a review reply carries the clean code section."""
+"""Tests for `review_heading`: the Stop rule that a review reply carries the clean code section.
+
+A review stays open from the call that opened it until the first Stop that finds its task no longer running. That Stop
+checks the reply for the heading and closes the review with an `unreview` entry, so the same review is never blocked
+twice. A review launched in the background is still running at the Stop that ends its launching turn, and its findings
+arrive in a later turn.
+"""
 import os
 import sys
 import unittest
@@ -10,7 +16,39 @@ if TESTS_DIR not in sys.path:
 import gate_test_support as support  # noqa: E402
 
 HEADING = support.HEADING
+UNREVIEW = {"kind": "unreview"}
 BLOCKING_REVIEW_SKILLS = ("code-review", "security-review", "engineering:code-review", "off-platform-core:code-review")
+LAUNCH_MESSAGE = "The review is running in the background."
+FINDINGS_MESSAGE = "The review found one bug."
+
+
+def launching_stop(stop_hook_active=False):
+    """The Stop that ends the turn that launched a background review, while its task is still running."""
+    return support.stop_event(LAUNCH_MESSAGE, stop_hook_active, background_tasks=[support.running_task()])
+
+
+def findings_stop(message=FINDINGS_MESSAGE, stop_hook_active=False, running=()):
+    """The Stop that ends the turn that delivers the findings: a new prompt id, and only `running` tasks left."""
+    return support.stop_event(
+        message, stop_hook_active, prompt_id=support.OTHER_PROMPT_ID, background_tasks=list(running)
+    )
+
+
+def background_tasks_that_do_not_show_the_review_running():
+    """Values of `background_tasks` in which the review's task does not count as running, malformed or not."""
+    task_id = support.REVIEW_TASK_ID
+    return {
+        "a string": "running",
+        "null": None,
+        "a number": 7,
+        "a dict instead of a list": {"id": task_id, "status": "running"},
+        "items that are not dicts": ["running", None, 7, [task_id]],
+        "an item without an id": [{"status": "running"}],
+        "an item without a status": [{"id": task_id}],
+        "an id that is not a string": [{"id": [task_id], "status": "running"}],
+        "a task that is no longer running": [{"id": task_id, "status": "completed"}],
+        "an empty list": [],
+    }
 
 
 class DecideReviewHeadingTest(support.GateTestCase):
@@ -72,8 +110,8 @@ class DecideReviewHeadingTest(support.GateTestCase):
         # Then
         self.assertIsNone(decision)
 
-    def test_given_a_review_in_an_earlier_turn_when_a_later_turn_stops_then_it_is_not_blocked(self):
-        # Given
+    def test_given_a_review_in_an_earlier_turn_when_a_later_turn_stops_without_the_heading_then_it_is_blocked(self):
+        # Given a review with no task id, opened in the first turn and never closed
         review = support.post_skill("code-review", prompt_id=support.PROMPT_ID)
         event = support.stop_event("Done.", prompt_id=support.OTHER_PROMPT_ID)
 
@@ -81,7 +119,7 @@ class DecideReviewHeadingTest(support.GateTestCase):
         decision = self.decide_heading(event, after=[review])
 
         # Then
-        self.assertIsNone(decision)
+        self.assert_decision(decision, "block")
 
     def test_given_findings_were_reported_through_the_tool_after_the_review_when_stopping_then_it_is_not_blocked(self):
         # Given
@@ -105,8 +143,8 @@ class DecideReviewHeadingTest(support.GateTestCase):
         # Then
         self.assert_decision(decision, "block")
 
-    def test_given_findings_were_reported_in_another_turn_when_the_review_turn_stops_then_it_is_blocked(self):
-        # Given
+    def test_given_findings_were_reported_in_another_turn_when_the_review_turn_stops_then_it_is_not_blocked(self):
+        # Given findings reported under a different prompt id than the review's, which still close the review
         usage = [
             support.post_skill("code-review", prompt_id=support.PROMPT_ID),
             support.post_report_findings(prompt_id=support.OTHER_PROMPT_ID),
@@ -117,7 +155,18 @@ class DecideReviewHeadingTest(support.GateTestCase):
         decision = self.decide_heading(event, after=usage)
 
         # Then
-        self.assert_decision(decision, "block")
+        self.assertIsNone(decision)
+
+    def test_given_findings_were_reported_in_a_later_turn_when_that_turn_stops_then_it_is_not_blocked(self):
+        # Given a background review launched in the first turn and closed by ReportFindings in the second
+        usage = [support.post_background_review(), support.post_report_findings(prompt_id=support.OTHER_PROMPT_ID)]
+        event = findings_stop("Reported through the findings tool.")
+
+        # When
+        decision = self.decide_heading(event, after=usage)
+
+        # Then
+        self.assertIsNone(decision)
 
     def test_given_the_exempt_standards_review_when_the_reply_lacks_the_heading_then_it_is_not_blocked(self):
         # Given
@@ -174,6 +223,115 @@ class DecideReviewHeadingTest(support.GateTestCase):
         self.assertIsNone(decision)
 
 
+class DecideBackgroundReviewTest(support.GateTestCase):
+    def test_given_a_background_review_when_its_launching_turn_stops_with_the_task_running_then_it_is_not_blocked(self):
+        # Given
+        review = support.post_background_review()
+        event = launching_stop()
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_a_background_review_when_the_findings_turn_stops_without_the_heading_then_it_is_blocked(self):
+        # Given the findings turn, with a new prompt id and no running task
+        review = support.post_background_review()
+        event = findings_stop()
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assert_decision(decision, "block")
+        self.assertIn(HEADING, decision.reason)
+
+    def test_given_a_background_review_when_the_findings_turn_stops_with_the_heading_then_it_is_not_blocked(self):
+        # Given
+        review = support.post_background_review()
+        event = findings_stop(FINDINGS_MESSAGE + "\n\n" + HEADING + "\n- Nothing to flag.")
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_an_unrelated_task_is_running_when_the_findings_turn_stops_without_the_heading_then_it_is_blocked(
+        self,
+    ):
+        # Given a running task whose id is not the review's
+        review = support.post_background_review()
+        event = findings_stop(running=[support.running_task(support.OTHER_TASK_ID)])
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assert_decision(decision, "block")
+
+    def test_given_the_review_task_runs_beside_an_unrelated_one_when_the_turn_stops_then_it_is_not_blocked(self):
+        # Given
+        review = support.post_background_review()
+        running = [support.running_task(support.OTHER_TASK_ID), support.running_task()]
+        event = support.stop_event(LAUNCH_MESSAGE, background_tasks=running)
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_background_tasks_that_do_not_show_the_review_running_when_the_findings_turn_stops_then_blocked(self):
+        # Given, for each value, a review whose task cannot be found running in it
+        review = support.post_background_review()
+        for name, value in background_tasks_that_do_not_show_the_review_running().items():
+            with self.subTest(background_tasks=name):
+                event = findings_stop()
+                event["background_tasks"] = value
+
+                # When
+                decision = self.decide_heading(event, after=[review])
+
+                # Then
+                self.assert_decision(decision, "block")
+
+    def test_given_no_background_tasks_field_when_the_findings_turn_stops_then_the_review_is_checked(self):
+        # Given
+        review = support.post_background_review()
+        event = support.stop_event(FINDINGS_MESSAGE, prompt_id=support.OTHER_PROMPT_ID)
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assert_decision(decision, "block")
+
+    def test_given_junk_beside_the_running_review_task_when_the_turn_stops_then_it_is_not_blocked(self):
+        # Given
+        review = support.post_background_review()
+        running = ["junk", None, {"id": support.REVIEW_TASK_ID}, support.running_task()]
+        event = support.stop_event(LAUNCH_MESSAGE, background_tasks=running)
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_a_review_without_a_task_id_when_an_unrelated_task_is_running_then_it_is_blocked(self):
+        # Given a typed review command, which has no task id to match against the running tasks
+        typed_command = support.slash_command("code-review")
+        event = findings_stop("Findings: none.", running=[support.running_task(support.OTHER_TASK_ID)])
+
+        # When
+        decision = self.decide_heading(event, after=[typed_command])
+
+        # Then
+        self.assert_decision(decision, "block")
+
+
 class HandleReviewHeadingTest(support.GateTestCase):
     def test_given_a_review_without_the_heading_when_the_main_thread_stops_then_the_hook_output_blocks(self):
         # Given
@@ -197,8 +355,8 @@ class HandleReviewHeadingTest(support.GateTestCase):
         # Then
         self.assertIsNone(output)
 
-    def test_given_a_review_in_an_earlier_turn_when_a_later_turn_stops_then_it_is_not_blocked_by_the_hook(self):
-        # Given
+    def test_given_a_review_in_an_earlier_turn_when_a_later_turn_stops_without_the_heading_then_the_hook_blocks(self):
+        # Given a review with no task id, opened in the first turn and never closed
         self.record(support.post_skill("engineering:code-review", prompt_id=support.PROMPT_ID))
         event = support.stop_event("Done.", prompt_id=support.OTHER_PROMPT_ID)
 
@@ -206,7 +364,7 @@ class HandleReviewHeadingTest(support.GateTestCase):
         output = self.handle_heading(event)
 
         # Then
-        self.assertIsNone(output)
+        self.assert_stop_block_output(output)
 
     def test_given_the_stop_hook_is_already_active_when_a_review_reply_lacks_the_heading_then_the_hook_is_silent(self):
         # Given
@@ -272,6 +430,214 @@ class HandleReviewHeadingTest(support.GateTestCase):
 
         # Then
         self.assertIsNone(output)
+
+
+class HandleBackgroundReviewTest(support.GateTestCase):
+    def main_ledger(self):
+        return self.ledger_entries_on_disk("main")
+
+    def test_given_a_background_review_when_the_launching_turn_stops_with_the_task_running_then_nothing_is_appended(
+        self,
+    ):
+        # Given
+        self.record(support.post_background_review())
+        before = self.main_ledger()
+        event = launching_stop()
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before, self.main_ledger())
+
+    def test_given_a_background_review_when_the_launching_stop_hook_is_active_then_nothing_is_appended(self):
+        # Given
+        self.record(support.post_background_review())
+        before = self.main_ledger()
+        event = launching_stop(stop_hook_active=True)
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before, self.main_ledger())
+
+    def test_given_a_background_review_when_the_findings_turn_stops_without_the_heading_then_it_blocks_and_closes(self):
+        # Given
+        self.record(support.post_background_review())
+        before = self.main_ledger()
+        event = findings_stop()
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assert_stop_block_output(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_the_findings_stop_was_blocked_when_the_turn_stops_again_then_the_hook_is_silent(self):
+        # Given the findings turn was blocked once, which closed the review
+        self.record(support.post_background_review())
+        self.assert_stop_block_output(self.handle_heading(findings_stop()))
+        before = self.main_ledger()
+        event = findings_stop()
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before, self.main_ledger())
+
+    def test_given_a_background_review_when_the_findings_turn_stops_with_the_heading_then_it_closes_the_review(self):
+        # Given
+        self.record(support.post_background_review())
+        before = self.main_ledger()
+        event = findings_stop(FINDINGS_MESSAGE + "\n\n" + HEADING + "\n- Nothing to flag.")
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_an_unrelated_task_is_running_when_the_findings_turn_stops_then_the_hook_blocks_and_closes(self):
+        # Given
+        self.record(support.post_background_review())
+        before = self.main_ledger()
+        event = findings_stop(running=[support.running_task(support.OTHER_TASK_ID)])
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assert_stop_block_output(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_a_typed_review_command_when_the_main_thread_stops_without_the_heading_then_it_blocks_and_closes(
+        self,
+    ):
+        # Given a review with no task id
+        self.record(support.slash_command("code-review"))
+        before = self.main_ledger()
+        event = support.stop_event("Findings: none.")
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assert_stop_block_output(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_a_typed_review_command_was_blocked_when_the_turn_stops_again_then_the_hook_is_silent(self):
+        # Given the first Stop was blocked, which closed the review
+        self.record(support.slash_command("code-review"))
+        self.assert_stop_block_output(self.handle_heading(support.stop_event("Findings: none.")))
+        event = support.stop_event("Findings: none.")
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+
+    def test_given_a_foreground_skill_call_when_the_main_thread_stops_without_the_heading_then_it_blocks_and_closes(
+        self,
+    ):
+        # Given a review whose response has no task id
+        self.record(support.post_skill("code-review", tool_response=support.foreground_review_response()))
+        before = self.main_ledger()
+        event = support.stop_event("Findings: none.", background_tasks=[])
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assert_stop_block_output(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_a_headless_review_whose_task_id_is_not_running_when_its_turn_stops_then_it_blocks_and_closes(self):
+        # Given the captured headless shape: an agent id in the response, and no running tasks at the Stop
+        response = support.foreground_review_response("a8750b7a6b4c7ddd0")
+        self.record(support.post_skill("code-review", tool_response=response))
+        before = self.main_ledger()
+        event = support.stop_event("Findings: none.", background_tasks=[])
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assert_stop_block_output(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_two_open_reviews_when_a_turn_stops_twice_without_the_heading_then_one_unreview_closes_both(self):
+        # Given two background reviews launched in different turns, neither running, and the first Stop blocked
+        self.record(
+            support.post_background_review(),
+            support.post_background_review(support.OTHER_TASK_ID, prompt_id=support.OTHER_PROMPT_ID),
+        )
+        before = self.main_ledger()
+        event = support.stop_event(FINDINGS_MESSAGE, prompt_id=support.THIRD_PROMPT_ID, background_tasks=[])
+        self.handle_heading(event)
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_two_reviews_in_one_turn_when_one_task_still_runs_then_the_hook_is_silent_and_appends_nothing(self):
+        # Given two background reviews launched in the same turn, one of them finished
+        self.record(support.post_background_review(), support.post_background_review(support.OTHER_TASK_ID))
+        before = self.main_ledger()
+        event = support.stop_event(LAUNCH_MESSAGE, background_tasks=[support.running_task(support.OTHER_TASK_ID)])
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before, self.main_ledger())
+
+    def test_given_the_stop_hook_is_active_when_the_review_task_is_done_then_the_hook_is_silent_and_closes_it(self):
+        # Given
+        self.record(support.post_background_review())
+        before = self.main_ledger()
+        event = findings_stop(stop_hook_active=True)
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_no_review_in_the_ledger_when_the_main_thread_stops_then_nothing_is_appended(self):
+        # Given a ledger that holds a skill call but no review
+        self.record(support.post_skill("mattpocock-skills:tdd"))
+        before = self.main_ledger()
+        event = support.stop_event("Done.", background_tasks=[])
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before, self.main_ledger())
+
+    def test_given_the_ledger_cannot_be_written_when_a_finished_review_stops_then_the_write_error_propagates(self):
+        # Given a review that is open and finished, in a ledger file that is read-only
+        self.record(support.post_background_review())
+        self.make_read_only(self.ledger_file("main"))
+        event = findings_stop()
+
+        # When and then: the hook neither returns a block nor swallows the error
+        with self.assertRaises(OSError):
+            self.handle_heading(event)
 
 
 if __name__ == "__main__":

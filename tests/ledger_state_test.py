@@ -21,6 +21,27 @@ REDUCTION_SKILL = "engineering-writing:architectural-reduction-review"
 REVIEW_SKILLS = ("code-review", "security-review", "engineering:code-review", "off-platform-core:code-review")
 
 
+def review_calls_without_a_task_id():
+    """Skill calls that open a review but give no usable agent id, each under the name of what is unusable."""
+    plain = support.post_skill("code-review")
+    background = support.background_review_response()
+    return {
+        "no tool_response": plain,
+        "a null tool_response": dict(plain, tool_response=None),
+        "a text tool_response": support.post_skill("code-review", tool_response="Running in the background"),
+        "a list tool_response": support.post_skill("code-review", tool_response=[background]),
+        "a response without an agent id": support.post_skill(
+            "code-review", tool_response=support.foreground_review_response()
+        ),
+        "an empty agent id": support.post_skill("code-review", tool_response=dict(background, agentId="")),
+        "a null agent id": support.post_skill("code-review", tool_response=dict(background, agentId=None)),
+        "an agent id that is a number": support.post_skill("code-review", tool_response=dict(background, agentId=7)),
+        "an agent id that is a list": support.post_skill(
+            "code-review", tool_response=dict(background, agentId=[support.REVIEW_TASK_ID])
+        ),
+    }
+
+
 class LedgerEntriesTest(support.GateTestCase):
     def entries_of(self, event):
         return support.load_module("ledger_state").ledger_entries(event)
@@ -67,7 +88,52 @@ class LedgerEntriesTest(support.GateTestCase):
                 # Then
                 self.assertEqual(2, len(entries))
                 self.assertIn({"kind": "skill", "name": skill}, entries)
-                self.assertIn({"kind": "review", "prompt_id": support.PROMPT_ID}, entries)
+                self.assertIn({"kind": "review"}, entries)
+
+    def test_given_a_background_review_skill_call_when_entries_are_built_then_the_review_entry_holds_the_task_id(self):
+        # Given each non-exempt review skill, launched in the background
+        for skill in REVIEW_SKILLS:
+            with self.subTest(skill=skill):
+                event = support.post_skill(skill, tool_response=support.background_review_response())
+
+                # When
+                entries = self.entries_of(event)
+
+                # Then
+                self.assertEqual(2, len(entries))
+                self.assertIn({"kind": "skill", "name": skill}, entries)
+                self.assertIn({"kind": "review", "task_id": support.REVIEW_TASK_ID}, entries)
+
+    def test_given_a_headless_review_response_with_an_agent_id_when_entries_are_built_then_the_task_id_is_kept(self):
+        # Given
+        response = support.foreground_review_response("a8750b7a6b4c7ddd0")
+        event = support.post_skill("code-review", tool_response=response)
+
+        # When
+        entries = self.entries_of(event)
+
+        # Then
+        self.assertIn({"kind": "review", "task_id": "a8750b7a6b4c7ddd0"}, entries)
+
+    def test_given_a_review_call_without_a_usable_agent_id_when_entries_are_built_then_the_review_has_no_task_id(self):
+        for name, event in review_calls_without_a_task_id().items():
+            with self.subTest(response=name):
+                # When
+                entries = self.entries_of(event)
+
+                # Then
+                self.assertCountEqual([{"kind": "skill", "name": "code-review"}, {"kind": "review"}], entries)
+
+    def test_given_a_review_call_in_a_later_turn_when_entries_are_built_then_no_entry_carries_a_prompt_id(self):
+        # Given
+        event = support.post_background_review(prompt_id=support.OTHER_PROMPT_ID)
+
+        # When
+        entries = self.entries_of(event)
+
+        # Then
+        self.assertIn({"kind": "review", "task_id": support.REVIEW_TASK_ID}, entries)
+        self.assertFalse(any("prompt_id" in entry for entry in entries))
 
     def test_given_the_exempt_standards_review_when_entries_are_built_then_only_a_skill_entry_is_made(self):
         # Given
@@ -79,7 +145,19 @@ class LedgerEntriesTest(support.GateTestCase):
         # Then
         self.assertEqual([{"kind": "skill", "name": "mattpocock-skills:code-review"}], entries)
 
-    def test_given_a_report_findings_call_when_entries_are_built_then_an_unreview_entry_names_the_turn(self):
+    def test_given_the_exempt_standards_review_in_the_background_when_entries_are_built_then_no_review_entry_is_made(
+        self,
+    ):
+        # Given
+        event = support.post_skill("mattpocock-skills:code-review", tool_response=support.background_review_response())
+
+        # When
+        entries = self.entries_of(event)
+
+        # Then
+        self.assertEqual([{"kind": "skill", "name": "mattpocock-skills:code-review"}], entries)
+
+    def test_given_a_report_findings_call_when_entries_are_built_then_an_unreview_entry_carries_no_prompt_id(self):
         # Given
         event = support.post_report_findings(prompt_id=support.OTHER_PROMPT_ID)
 
@@ -87,7 +165,7 @@ class LedgerEntriesTest(support.GateTestCase):
         entries = self.entries_of(event)
 
         # Then
-        self.assertEqual([{"kind": "unreview", "prompt_id": support.OTHER_PROMPT_ID}], entries)
+        self.assertEqual([{"kind": "unreview"}], entries)
 
     def test_given_a_typed_non_review_command_when_entries_are_built_then_only_a_skill_entry_is_made(self):
         # Given
@@ -111,7 +189,7 @@ class LedgerEntriesTest(support.GateTestCase):
                 # Then
                 self.assertEqual(2, len(entries))
                 self.assertIn({"kind": "skill", "name": command}, entries)
-                self.assertIn({"kind": "review", "prompt_id": support.PROMPT_ID}, entries)
+                self.assertIn({"kind": "review"}, entries)
 
     def test_given_the_typed_exempt_review_command_when_entries_are_built_then_only_a_skill_entry_is_made(self):
         # Given
@@ -145,7 +223,8 @@ class LedgerEntriesTest(support.GateTestCase):
 
     def test_given_an_event_when_entries_are_built_then_the_event_is_left_unchanged(self):
         # Given
-        event = support.post_skill("code-review", actor=support.SUBAGENT)
+        response = support.background_review_response()
+        event = support.post_skill("code-review", actor=support.SUBAGENT, tool_response=response)
         original = copy.deepcopy(event)
 
         # When
@@ -207,6 +286,120 @@ class StateFromEntriesTest(support.GateTestCase):
 
         # Then
         self.assert_decision(decision, "block")
+
+
+class ReviewIsOpenTest(support.GateTestCase):
+    def is_open_after(self, *events):
+        ledger_state = support.load_module("ledger_state")
+        return ledger_state.review_is_open(self.state_after(*events))
+
+    def test_given_no_entries_when_asked_then_no_review_is_open(self):
+        # When
+        is_open = self.is_open_after()
+
+        # Then
+        self.assertFalse(is_open)
+
+    def test_given_a_review_with_no_task_id_when_asked_then_a_review_is_open(self):
+        # Given
+        review = support.post_skill("code-review")
+
+        # When
+        is_open = self.is_open_after(review)
+
+        # Then
+        self.assertTrue(is_open)
+
+    def test_given_a_background_review_when_asked_then_a_review_is_open(self):
+        # Given
+        review = support.post_background_review()
+
+        # When
+        is_open = self.is_open_after(review)
+
+        # Then
+        self.assertTrue(is_open)
+
+    def test_given_a_typed_review_command_when_asked_then_a_review_is_open(self):
+        # Given
+        review = support.slash_command("code-review")
+
+        # When
+        is_open = self.is_open_after(review)
+
+        # Then
+        self.assertTrue(is_open)
+
+    def test_given_only_non_review_calls_when_asked_then_no_review_is_open(self):
+        # Given
+        usage = [support.post_skill("mattpocock-skills:tdd"), support.post_skill("mattpocock-skills:code-review")]
+
+        # When
+        is_open = self.is_open_after(*usage)
+
+        # Then
+        self.assertFalse(is_open)
+
+    def test_given_a_review_and_a_later_unreview_in_another_turn_when_asked_then_no_review_is_open(self):
+        # Given the review and the ReportFindings call carry different prompt ids
+        usage = [support.post_background_review(), support.post_report_findings(prompt_id=support.OTHER_PROMPT_ID)]
+
+        # When
+        is_open = self.is_open_after(*usage)
+
+        # Then
+        self.assertFalse(is_open)
+
+    def test_given_an_unreview_before_the_review_when_asked_then_the_review_is_open(self):
+        # Given
+        usage = [support.post_report_findings(), support.post_background_review()]
+
+        # When
+        is_open = self.is_open_after(*usage)
+
+        # Then
+        self.assertTrue(is_open)
+
+    def test_given_two_reviews_and_one_later_unreview_when_asked_then_no_review_is_open(self):
+        # Given
+        usage = [
+            support.post_background_review(),
+            support.post_background_review(support.OTHER_TASK_ID, prompt_id=support.OTHER_PROMPT_ID),
+            support.post_report_findings(prompt_id=support.THIRD_PROMPT_ID),
+        ]
+
+        # When
+        is_open = self.is_open_after(*usage)
+
+        # Then
+        self.assertFalse(is_open)
+
+    def test_given_a_review_after_an_unreview_that_closed_an_earlier_one_when_asked_then_a_review_is_open(self):
+        # Given
+        usage = [
+            support.post_background_review(),
+            support.post_report_findings(),
+            support.post_background_review(support.OTHER_TASK_ID, prompt_id=support.OTHER_PROMPT_ID),
+        ]
+
+        # When
+        is_open = self.is_open_after(*usage)
+
+        # Then
+        self.assertTrue(is_open)
+
+    def test_given_open_reviews_with_and_without_task_ids_when_the_state_is_built_then_it_is_hashable(self):
+        # Given
+        usage = [
+            support.post_background_review(),
+            support.post_skill("code-review", prompt_id=support.OTHER_PROMPT_ID),
+        ]
+
+        # When
+        state = self.state_after(*usage)
+
+        # Then
+        self.assertIsInstance(hash(state), int)
 
 
 if __name__ == "__main__":

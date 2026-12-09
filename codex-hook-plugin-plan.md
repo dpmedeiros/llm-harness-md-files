@@ -18,19 +18,19 @@ Every gate is a proxy. A hook can prove that a file was read or a path matched. 
 
 Ten behaviors and one test. Tool names are generic: map each to Codex's equivalent.
 
-| #   | Trigger                                                                                                                | Requirement                                                                                            | Decision              |
-|-----|------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|-----------------------|
-| 1   | File-edit tool on a code file, main thread                                                                             | Delegate to a subagent                                                                                 | `ask`                 |
-| 2   | File-edit tool on a code file, any agent                                                                               | That agent has read `CODE_STYLE.md`, `CLEAN_ARCHITECTURE.md` and `code-style/<lang>.md` when it exists | `deny`                |
-| 3   | File-edit tool on `SKILL.md` or `skills/<name>/**`                                                                     | Has read `SKILL_AUTHORING.md`                                                                          | `deny`                |
-| 4   | Subagent dispatch of a coding-capable type                                                                             | Has read `references/implementation.md`                                                                | `deny`                |
-| 5   | Skill call of a `code-review` or `security-review` skill                                                               | Has read `CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md`                                                   | `deny`                |
-| 6   | Plan-exit tool                                                                                                         | Has run the architectural reduction review skill or read its `SKILL.md`                                | `deny`                |
-| 7   | Shell command running `javap`, in any segment of a compound command                                                    | None. Point at the sources-jar procedure in `AGENTS.md`                                                | `deny`                |
-| 8   | Shell `git commit` with a staged new script and no staged test file                                                    | None                                                                                                   | `ask`                 |
-| 9   | Turn ends after a review skill, final message lacks `## Clean code and architecture`                                   | Add the section                                                                                        | `block` once per turn |
-| 10  | Session start, and again after compaction                                                                              | Print an instruction to read the engineering-writing skill's `WRITING.md`                              | inject                |
-| 11  | Not a hook: a test that every relative link and `#anchor` in `AGENTS.md` and `dpmedeiros-llm-harness/**/*.md` resolves |                                                                                                        | `tests/links_test.sh` |
+| #   | Trigger                                                                                                                | Requirement                                                                                            | Decision                |
+|-----|------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|-------------------------|
+| 1   | File-edit tool on a code file, main thread                                                                             | Delegate to a subagent                                                                                 | `ask`                   |
+| 2   | File-edit tool on a code file, any agent                                                                               | That agent has read `CODE_STYLE.md`, `CLEAN_ARCHITECTURE.md` and `code-style/<lang>.md` when it exists | `deny`                  |
+| 3   | File-edit tool on `SKILL.md` or `skills/<name>/**`                                                                     | Has read `SKILL_AUTHORING.md`                                                                          | `deny`                  |
+| 4   | Subagent dispatch of a coding-capable type                                                                             | Has read `references/implementation.md`                                                                | `deny`                  |
+| 5   | Skill call of a `code-review` or `security-review` skill                                                               | Has read `CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md`                                                   | `deny`                  |
+| 6   | Plan-exit tool                                                                                                         | Has run the architectural reduction review skill or read its `SKILL.md`                                | `deny`                  |
+| 7   | Shell command running `javap`, in any segment of a compound command                                                    | None. Point at the sources-jar procedure in `AGENTS.md`                                                | `deny`                  |
+| 8   | Shell `git commit` with a staged new script and no staged test file                                                    | None                                                                                                   | `ask`                   |
+| 9   | Turn ends after a review skill, final message lacks `## Clean code and architecture`                                   | Add the section                                                                                        | `block` once per review |
+| 10  | Session start, and again after compaction                                                                              | Print an instruction to read the engineering-writing skill's `WRITING.md`                              | inject                  |
+| 11  | Not a hook: a test that every relative link and `#anchor` in `AGENTS.md` and `dpmedeiros-llm-harness/**/*.md` resolves |                                                                                                        | `tests/links_test.sh`   |
 
 Row 9 enforces a rule that `AGENTS.md` now states in its Code Reviews section. Row 10 belongs in the writing plugin repo, not here. It prints an instruction rather than the file because Claude Code truncates injected hook output at about 10,000 characters, and `WRITING.md` is 12.5 KB. Check Codex's limit before choosing.
 
@@ -50,23 +50,24 @@ Don't try these. Each needs judgment about intent or quality, or belongs elsewhe
 
 Don't assume Claude Code's behavior. Find Codex's hook documentation and probe the facts below with a throwaway logging hook that is never shipped. Write the findings to a file and adjust the table.
 
-| Capability                                                            | Needed by        | If Codex lacks it                                                                                                     |
-|-----------------------------------------------------------------------|------------------|-----------------------------------------------------------------------------------------------------------------------|
-| Before-tool hook that can deny or ask, with a reason the model sees   | rows 1-8         | No gates. Keep only the injection and the links test.                                                                 |
-| After-tool hook, to record reads and skill calls                      | rows 2-6         | Scan the transcript, but only if its path is defined for the calling agent. Otherwise drop the per-agent read checks. |
-| Calling-agent identity on tool events (main thread or which subagent) | rows 1-2, ledger | Gate the main thread only, with one ledger.                                                                           |
-| Matching on skill calls, subagent dispatch and plan exit              | rows 4-6         | Drop each unmatched row.                                                                                              |
-| Hooks fire inside subagents                                           | rows 2-4         | As above.                                                                                                             |
-| Session-start context injection that fires again after compaction     | row 10           | Drop it and keep the "read it" instruction.                                                                           |
-| End-of-turn hook that can block once, with a turn id                  | row 9            | Drop it.                                                                                                              |
-| What a hook failure does (fail open or closed), and timeouts          | all              | Wrap the script so any internal error allows the call and prints a visible warning.                                   |
-| A plugin can ship hooks, and how a user registers them                | all              | Document manual registration in the README.                                                                           |
+| Capability                                                                         | Needed by        | If Codex lacks it                                                                                                     |
+|------------------------------------------------------------------------------------|------------------|-----------------------------------------------------------------------------------------------------------------------|
+| Before-tool hook that can deny or ask, with a reason the model sees                | rows 1-8         | No gates. Keep only the injection and the links test.                                                                 |
+| After-tool hook, to record reads and skill calls                                   | rows 2-6         | Scan the transcript, but only if its path is defined for the calling agent. Otherwise drop the per-agent read checks. |
+| Calling-agent identity on tool events (main thread or which subagent)              | rows 1-2, ledger | Gate the main thread only, with one ledger.                                                                           |
+| Matching on skill calls, subagent dispatch and plan exit                           | rows 4-6         | Drop each unmatched row.                                                                                              |
+| Hooks fire inside subagents                                                        | rows 2-4         | As above.                                                                                                             |
+| Session-start context injection that fires again after compaction                  | row 10           | Drop it and keep the "read it" instruction.                                                                           |
+| End-of-turn hook that can block once, and a way to see a running background review | row 9            | Drop it.                                                                                                              |
+| What a hook failure does (fail open or closed), and timeouts                       | all              | Wrap the script so any internal error allows the call and prints a visible warning.                                   |
+| A plugin can ship hooks, and how a user registers them                             | all              | Document manual registration in the README.                                                                           |
 
 A user-typed slash command or skill reference may skip the tool path that rows 5 and 9 watch. Record that as a known gap unless Codex exposes an event for it.
 
 What the Claude Code build observed (version 2.1.321). Check each against Codex before relying on it:
 
-- Tool events carry `agent_id` and `agent_type` only inside subagents, and a fork reports `agent_type: "fork"`. `prompt_id` is the same for a whole turn.
+- Tool events carry `agent_id` and `agent_type` only inside subagents, and a fork reports `agent_type: "fork"`. `prompt_id` is the same for a whole turn, but a background review reports in a later turn with a new one.
+- A background fork's Skill result carries the task's `agentId`, and the end-of-turn event lists running background tasks (`background_tasks`, each with `id` and `status`). Both were seen in one interactive capture.
 - The end-of-turn event carries the final message (`last_assistant_message`) and `stop_hook_active`, so row 9 needs no transcript scan. A block-once worked.
 - A typed slash command fires its own event with the command name and doesn't call the Skill tool.
 - The plan-exit tool is disabled in non-interactive mode, so only unit tests and an interactive run cover row 6.
@@ -78,7 +79,7 @@ What the Claude Code build observed (version 2.1.321). Check each against Codex 
 - **Core and adapter.** Keep the rule table and `decide_*` functions free of any harness's stdin or stdout format. A thin adapter per harness parses events and prints decisions.
 - **Ledger.** After-tool events record what each agent has read or invoked, keyed by session and agent (`main` when there is no agent id). Before-tool events read the calling agent's record. Use only fields the docs define. Make the ledger append-only: parallel tool calls fire parallel hooks, and a read-modify-write file loses entries.
 - **Match reads by path suffix**, such as `dpmedeiros-llm-harness/CODE_STYLE.md`, so a read through the installed link and a read of the plugin copy both count.
-- **Scope the review marker to one turn.** Otherwise every later turn in the session is blocked after a single review.
+- **Keep the review open until its report is checked.** Record the review with the background task's id when the skill result has one. Skip the end-of-turn check while that task runs, check the next message, then close the review with a ledger entry. Without the close, every later turn in the session is blocked after a single review. Keying the review to one turn instead misses a report that arrives in a later turn.
 - **Denials name the file and its path**, so the model reads it and retries.
 - **Fail open, visibly.** These gates are discipline aids, not security controls.
 - **Stdlib only.** Python 3 parseable under 3.9, unless Codex hooks need another language. Reuse the Claude Code build's shell-command parser, `bash_segments` in `hooks/shell_commands.py`: it splits on command separators, respects quotes, comments and line continuations, blanks heredoc bodies, drops redirections and strips `sudo`, `env` and `VAR=val` prefixes. Its known gaps (`bash -c "..."`, `$(...)`, options after `sudo`) carry over.

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Review heading: a Stop hook that blocks a review turn whose reply lacks the clean code section (rule 9).
+"""Review heading: a Stop hook that blocks a review reply that lacks the clean code section (rule 9).
 
-The ledger that `record.py` writes says whether this turn ran a review. The hook blocks the first stop of such a turn
-when the reply has no `## Clean code and architecture` heading. Every gate is a proxy: it proves a heading is present,
-not that the guides were applied. The check is a discipline aid, not a security control, so any internal error allows
-the stop and prints a visible warning.
+The ledger that `record.py` writes says whether a review is open. A review stays open until the first Stop that finds
+its task no longer running, so a review launched in the background is checked when its findings arrive, not when the
+turn that launched it ends. That Stop blocks the reply when it has no `## Clean code and architecture` heading, and
+the hook closes the review with an `unreview` entry so the same review is never blocked twice. Every gate is a proxy:
+it proves a heading is present, not that the guides were applied. The check is a discipline aid, not a security
+control, so any internal error allows the stop and prints a visible warning.
 """
 import os
 import sys
@@ -13,8 +15,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
 from hook_io import BLOCK, Decision, run_hook, stop_output  # noqa: E402
-from ledger_state import review_is_open, state_from_entries  # noqa: E402
-from ledger_store import default_ledger_root, main_entries  # noqa: E402
+from ledger_state import open_review_is_running, review_is_open, state_from_entries, unreview_entry  # noqa: E402
+from ledger_store import append_to_ledger, default_ledger_root, main_entries  # noqa: E402
 
 REQUIRED_HEADING = "## Clean code and architecture"
 STOP_REASON = (
@@ -23,11 +25,16 @@ STOP_REASON = (
 )
 
 
+def review_awaits_check(event, state):
+    """True when a review is open and its task is no longer running, so this Stop is the one that checks it."""
+    return review_is_open(state) and not open_review_is_running(state, event.get("background_tasks"))
+
+
 def decide_review_heading(event, state):
-    """Rule 9: block the first stop of a review turn whose reply lacks the clean code section."""
-    if event.get("stop_hook_active"):
+    """Rule 9: block the first stop after a review finished whose reply lacks the clean code section."""
+    if not review_awaits_check(event, state):
         return None
-    if not review_is_open(state, event.get("prompt_id")):
+    if event.get("stop_hook_active"):
         return None
     if REQUIRED_HEADING in (event.get("last_assistant_message") or ""):
         return None
@@ -35,9 +42,17 @@ def decide_review_heading(event, state):
 
 
 def handle_review_heading(event, ledger_root):
-    """Decide on one Stop event from the main thread's ledger. Returns the hook's Stop output as a dict, or None."""
+    """Decide on one Stop event from the main thread's ledger. Returns the hook's Stop output as a dict, or None.
+
+    Whenever a review is open and its task is not running, it first appends an `unreview` entry to the main ledger,
+    which closes the review even when the reply is allowed. A write error propagates, so `run_hook` fails open and
+    the same review is never blocked twice.
+    """
     state = state_from_entries(main_entries(ledger_root, event))
-    return stop_output(decide_review_heading(event, state))
+    decision = decide_review_heading(event, state)
+    if review_awaits_check(event, state):
+        append_to_ledger(ledger_root, event, [unreview_entry()])
+    return stop_output(decision)
 
 
 def handle_with_default_ledger(event):

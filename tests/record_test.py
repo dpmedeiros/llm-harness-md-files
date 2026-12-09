@@ -18,6 +18,7 @@ def events_with_entries():
         support.post_read(NOTES_FILE),
         support.post_read(NOTES_FILE, actor=support.SUBAGENT),
         support.post_skill("engineering:code-review"),
+        support.post_background_review(),
         support.post_skill("mattpocock-skills:tdd"),
         support.post_report_findings(),
         support.slash_command("code-review"),
@@ -57,7 +58,20 @@ class HandleRecordTest(support.GateTestCase):
         entries = self.ledger_entries_on_disk("main")
         self.assertEqual(2, len(entries))
         self.assertIn({"kind": "skill", "name": "engineering:code-review"}, entries)
-        self.assertIn({"kind": "review", "prompt_id": support.PROMPT_ID}, entries)
+        self.assertIn({"kind": "review"}, entries)
+
+    def test_given_a_background_review_skill_call_when_recorded_then_the_review_entry_holds_the_task_id(self):
+        # Given
+        event = support.post_background_review()
+
+        # When
+        self.record(event)
+
+        # Then
+        entries = self.ledger_entries_on_disk("main")
+        self.assertEqual(2, len(entries))
+        self.assertIn({"kind": "skill", "name": "code-review"}, entries)
+        self.assertIn({"kind": "review", "task_id": support.REVIEW_TASK_ID}, entries)
 
     def test_given_a_report_findings_call_when_recorded_then_an_unreview_entry_is_appended(self):
         # Given
@@ -67,7 +81,7 @@ class HandleRecordTest(support.GateTestCase):
         self.record(event)
 
         # Then
-        self.assertEqual([{"kind": "unreview", "prompt_id": support.PROMPT_ID}], self.ledger_entries_on_disk("main"))
+        self.assertEqual([{"kind": "unreview"}], self.ledger_entries_on_disk("main"))
 
     def test_given_a_typed_review_command_with_no_guides_read_when_recorded_then_it_is_recorded_and_not_denied(self):
         # Given
@@ -80,7 +94,7 @@ class HandleRecordTest(support.GateTestCase):
         self.assertEqual([None], outputs)
         entries = self.ledger_entries_on_disk("main")
         self.assertIn({"kind": "skill", "name": "engineering:code-review"}, entries)
-        self.assertIn({"kind": "review", "prompt_id": support.PROMPT_ID}, entries)
+        self.assertIn({"kind": "review"}, entries)
 
     def test_given_events_that_produce_entries_when_recorded_then_nothing_is_returned(self):
         for event in events_with_entries():
