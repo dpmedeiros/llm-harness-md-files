@@ -25,6 +25,11 @@ cost about $1.50 and took about 2 minutes. Without `--no-publish` the CLI publis
 Expected scores: the three cases that change behavior score 1.00 with the plugin against 0.00 to 0.50 without it. The
 `grep` and markdown cases are guards against false positives and score 1.00 in both arms.
 
+The review case runs the skill in the foreground. Interactive sessions run `code-review` as a background fork, and
+`claude -p` can't reproduce that, so check it by hand after a change to the heading hook: ask for a `code-review` of
+a small diff and let the answer end without the heading. The turn that starts the review should pass, and the turn
+that reports its findings should be blocked once if it lacks the heading.
+
 ## Writing cases
 
 - `allowed_tools` pre-approves tools but doesn't restrict them. To close a route, such as editing through Bash, list the
