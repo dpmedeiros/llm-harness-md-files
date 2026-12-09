@@ -27,6 +27,9 @@ SESSION_ID = "session-1"
 OTHER_SESSION_ID = "session-2"
 PROMPT_ID = "prompt-1"
 OTHER_PROMPT_ID = "prompt-2"
+THIRD_PROMPT_ID = "prompt-3"
+REVIEW_TASK_ID = "a369198cc621db674"
+OTHER_TASK_ID = "aa2d3f7cf890b57e2"
 WORKING_DIRECTORY = "/work/project"
 
 Actor = collections.namedtuple("Actor", ["agent_id", "agent_type"])
@@ -70,8 +73,51 @@ def post_read(path, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
     return tool_event("PostToolUse", "Read", {"file_path": path}, actor, prompt_id, session_id)
 
 
-def post_skill(name, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
-    return tool_event("PostToolUse", "Skill", {"skill": name}, actor, prompt_id, session_id)
+def background_review_response(agent_id=REVIEW_TASK_ID):
+    """The Skill `tool_response` captured when `/code-review` forks into a background task in an interactive session."""
+    return {
+        "success": True,
+        "commandName": "code-review",
+        "status": "forked",
+        "background": True,
+        "agentId": agent_id,
+        "result": "Running in the background as @code-review",
+    }
+
+
+def foreground_review_response(agent_id=None):
+    """The Skill `tool_response` of a forked review that ran to completion inside the call, as in a headless run.
+
+    The headless capture carries an `agentId`; pass none to get a response with no task id at all.
+    """
+    response = {"success": True, "commandName": "code-review", "status": "forked"}
+    if agent_id is not None:
+        response["agentId"] = agent_id
+    response["result"] = "Reviewed at high effort."
+    return response
+
+
+def running_task(task_id=REVIEW_TASK_ID):
+    """One item of a Stop event's `background_tasks`, as captured: a subagent that is still running."""
+    return {
+        "id": task_id,
+        "type": "subagent",
+        "status": "running",
+        "description": "/code-review /work/project…",
+        "agent_type": "general-purpose",
+    }
+
+
+def post_skill(name, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID, tool_response=None):
+    event = tool_event("PostToolUse", "Skill", {"skill": name}, actor, prompt_id, session_id)
+    if tool_response is not None:
+        event["tool_response"] = tool_response
+    return event
+
+
+def post_background_review(agent_id=REVIEW_TASK_ID, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
+    response = background_review_response(agent_id)
+    return post_skill("code-review", actor, prompt_id, session_id, tool_response=response)
 
 
 def post_report_findings(actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
@@ -120,10 +166,15 @@ def pre_other_tool(tool_name, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSIO
     return tool_event("PreToolUse", tool_name, {"pattern": "anything"}, actor, prompt_id, session_id)
 
 
-def stop_event(message, stop_hook_active=False, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
-    return event_of(
+def stop_event(
+    message, stop_hook_active=False, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID, background_tasks=None
+):
+    event = event_of(
         "Stop", actor, prompt_id, session_id, last_assistant_message=message, stop_hook_active=stop_hook_active
     )
+    if background_tasks is not None:
+        event["background_tasks"] = background_tasks
+    return event
 
 
 def staged_lookup_of(*entries):
@@ -206,6 +257,12 @@ class GateTestCase(unittest.TestCase):
         with open(self.ledger_file(agent_key, session_id)) as ledger:
             return [json.loads(line) for line in ledger.read().splitlines()]
 
+    def make_read_only(self, path):
+        """Remove the write permission from a file, or skip the test when this user can still write to it (root)."""
+        os.chmod(path, 0o400)
+        if os.access(path, os.W_OK):
+            self.skipTest("file permissions do not stop this user from writing")
+
     def assert_decision(self, decision, kind):
         self.assertIsNotNone(decision)
         self.assertEqual(kind, decision.kind)
@@ -271,6 +328,7 @@ class ScriptTestCase(GateTestCase):
 
     def assert_failed_open(self, result):
         self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotEqual("", result.stdout.strip(), "the script printed no warning")
         output = json.loads(result.stdout)
         self.assertTrue(output["systemMessage"])
         self.assertNotIn("hookSpecificOutput", output)
@@ -279,6 +337,13 @@ class ScriptTestCase(GateTestCase):
     def assert_silent(self, result):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual("", result.stdout.strip())
+
+    def assert_blocked_stop(self, result):
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotEqual("", result.stdout.strip(), "the script printed no block decision")
+        output = json.loads(result.stdout)
+        self.assertEqual("block", output["decision"])
+        self.assertIn(HEADING, output["reason"])
 
     def output_of(self, result):
         self.assertEqual(0, result.returncode, result.stderr)

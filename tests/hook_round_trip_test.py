@@ -77,6 +77,54 @@ class RecordThenGateTest(support.ScriptTestCase):
         # Then
         self.assert_silent(result)
 
+    def test_given_a_background_review_recorded_when_its_launching_turn_stops_then_review_heading_stays_silent(self):
+        # Given the launching turn's Stop, with the review's task still running
+        self.record_all([support.post_background_review()])
+        stop = support.stop_event(
+            "The review is running in the background.", background_tasks=[support.running_task()]
+        )
+
+        # When
+        result = self.run_script_on("review_heading.py", stop)
+
+        # Then
+        self.assert_silent(result)
+
+    def test_given_a_background_review_recorded_when_the_findings_turn_stops_then_review_heading_blocks_it(self):
+        # Given the findings turn's Stop: a new prompt id, and the task is no longer running
+        self.record_all([support.post_background_review()])
+        stop = support.stop_event("The review found one bug.", prompt_id=support.OTHER_PROMPT_ID, background_tasks=[])
+
+        # When
+        result = self.run_script_on("review_heading.py", stop)
+
+        # Then
+        self.assert_blocked_stop(result)
+
+    def test_given_a_review_blocked_by_review_heading_when_the_same_turn_stops_again_then_the_script_stays_silent(self):
+        # Given a first Stop that was blocked, which the script recorded as closing the review
+        self.record_all([support.post_skill("engineering:code-review")])
+        stop = support.stop_event("Findings: none.")
+        self.run_script_on("review_heading.py", stop)
+
+        # When
+        result = self.run_script_on("review_heading.py", stop)
+
+        # Then
+        self.assert_silent(result)
+
+    def test_given_a_ledger_that_cannot_be_written_when_the_findings_turn_stops_then_review_heading_fails_open(self):
+        # Given a finished background review in a read-only ledger, so closing it fails
+        self.record_all([support.post_background_review()])
+        self.make_read_only(self.default_ledger_file("main"))
+        stop = support.stop_event("The review found one bug.", prompt_id=support.OTHER_PROMPT_ID, background_tasks=[])
+
+        # When
+        result = self.run_script_on("review_heading.py", stop)
+
+        # Then exit 0, a visible warning and no block decision
+        self.assert_failed_open(result)
+
     def test_given_every_guide_was_recorded_when_javap_is_run_then_shell_guard_still_denies_it(self):
         # Given
         self.record_all(guide_reads(*EVERY_GUIDE))

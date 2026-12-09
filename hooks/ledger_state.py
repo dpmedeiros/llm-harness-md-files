@@ -1,7 +1,7 @@
 """Ledger state: what an agent did, as ledger entries, and what those entries say, as a `State`.
 
 Pure, with no file I/O. `ledger_store` persists the entries. Callers treat `State` as opaque and ask it through
-`was_read`, `reduction_review_done` and `review_is_open`.
+`was_read`, `reduction_review_done`, `review_is_open` and `open_review_is_running`.
 """
 import collections
 
@@ -16,6 +16,8 @@ KIND_UNREVIEW = "unreview"
 
 REDUCTION_SKILL_NAME = "architectural-reduction-review"
 REDUCTION_SKILL_FILE = REDUCTION_SKILL_NAME + "/SKILL.md"
+
+RUNNING_TASK_STATUS = "running"
 
 State = collections.namedtuple("State", ["reads", "skills", "open_reviews"])
 
@@ -40,12 +42,24 @@ def read_entries(tool_input):
     return [{"kind": KIND_READ, "path": path}] if path else []
 
 
-def skill_entries(name, prompt_id):
+def review_entry(tool_response):
+    """A review entry. It holds the `agentId` of the forked task when the response is a dict that carries one."""
+    task_id = tool_response.get("agentId") if isinstance(tool_response, dict) else None
+    if isinstance(task_id, str) and task_id:
+        return {"kind": KIND_REVIEW, "task_id": task_id}
+    return {"kind": KIND_REVIEW}
+
+
+def unreview_entry():
+    return {"kind": KIND_UNREVIEW}
+
+
+def skill_entries(name, tool_response=None):
     if not name:
         return []
     entries = [{"kind": KIND_SKILL, "name": name}]
     if opens_review(name):
-        entries.append({"kind": KIND_REVIEW, "prompt_id": prompt_id})
+        entries.append(review_entry(tool_response))
     return entries
 
 
@@ -55,16 +69,16 @@ def post_tool_entries(event):
     if tool_name == "Read":
         return read_entries(tool_input)
     if tool_name == "Skill":
-        return skill_entries(tool_input.get("skill"), event.get("prompt_id"))
+        return skill_entries(tool_input.get("skill"), event.get("tool_response"))
     if tool_name == "ReportFindings":
-        return [{"kind": KIND_UNREVIEW, "prompt_id": event.get("prompt_id")}]
+        return [unreview_entry()]
     return []
 
 
 def expansion_entries(event):
     if event.get("expansion_type") != "slash_command":
         return []
-    return skill_entries(event.get("command_name"), event.get("prompt_id"))
+    return skill_entries(event.get("command_name"))
 
 
 def ledger_entries(event):
@@ -81,14 +95,16 @@ def field_values(entries, kind, field):
     return frozenset(entry[field] for entry in entries if entry.get("kind") == kind and field in entry)
 
 
-def open_review_prompts(entries):
-    """Prompt ids whose latest review-or-unreview entry is a review. A later unreview closes the review."""
-    latest = {
-        entry.get("prompt_id"): entry["kind"]
-        for entry in entries
-        if entry.get("kind") in (KIND_REVIEW, KIND_UNREVIEW)
-    }
-    return frozenset(prompt_id for prompt_id, kind in latest.items() if kind == KIND_REVIEW)
+def latest_unreview_index(entries):
+    """The index of the latest unreview entry, or -1 when there is none."""
+    indexes = [index for index, entry in enumerate(entries) if entry.get("kind") == KIND_UNREVIEW]
+    return indexes[-1] if indexes else -1
+
+
+def open_review_task_ids(entries):
+    """The task id of each review after the latest unreview, oldest first; None for a review that has no task id."""
+    unclosed = entries[latest_unreview_index(entries) + 1:]
+    return tuple(entry.get("task_id") for entry in unclosed if entry.get("kind") == KIND_REVIEW)
 
 
 def state_from_entries(entries):
@@ -96,7 +112,7 @@ def state_from_entries(entries):
     return State(
         reads=field_values(entries, KIND_READ, "path"),
         skills=field_values(entries, KIND_SKILL, "name"),
-        open_reviews=open_review_prompts(entries),
+        open_reviews=open_review_task_ids(entries),
     )
 
 
@@ -112,6 +128,22 @@ def reduction_review_done(state):
     return skill_called or skill_read
 
 
-def review_is_open(state, prompt_id):
-    """True when the turn `prompt_id` ran a review that no later `unreview` entry closed."""
-    return prompt_id in state.open_reviews
+def review_is_open(state):
+    """True when a review ran that no later `unreview` entry closed."""
+    return bool(state.open_reviews)
+
+
+def is_running_task_of(task, task_ids):
+    """True when a `background_tasks` item is a dict that is running and has one of the ids."""
+    return isinstance(task, dict) and task.get("status") == RUNNING_TASK_STATUS and task.get("id") in task_ids
+
+
+def open_review_is_running(state, background_tasks):
+    """True when a Stop event's `background_tasks` lists a running task that an open review launched.
+
+    A missing or malformed `background_tasks` counts as no running tasks, and a review without a task id never matches.
+    """
+    if not isinstance(background_tasks, list):
+        return False
+    task_ids = tuple(task_id for task_id in state.open_reviews if task_id is not None)
+    return any(is_running_task_of(task, task_ids) for task in background_tasks)
