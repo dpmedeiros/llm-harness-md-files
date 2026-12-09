@@ -4,9 +4,11 @@
 The ledger says whether a review is open: `record.py` writes the `review` entries and this hook writes the `unreview`
 entries. A review stays open until the first Stop that finds its task no longer running, so a review launched in the
 background is checked when its findings arrive, not when the turn that launched it ends. That Stop blocks the reply
-when it has no `## Clean code and architecture` heading, and the hook closes the review so the same review is never
-blocked twice. Every gate is a proxy: it proves a heading is present, not that the guides were applied. The check is a
-discipline aid, not a security control, so any internal error allows the stop and prints a visible warning.
+when no line of it is the `## Clean code and architecture` heading (trailing spaces, tabs and carriage returns aside),
+and the hook closes the review so the same review is never blocked twice. A sentence, list item, quote or inline code
+that only mentions the heading text does not count, but a heading line quoted inside a fenced code block does. Every
+gate is a proxy: it proves a heading is present, not that the guides were applied. The check is a discipline aid, not a
+security control, so any internal error allows the stop and prints a visible warning.
 """
 import os
 import sys
@@ -25,6 +27,14 @@ STOP_REASON = (
 )
 
 
+def has_heading_line(message):
+    """True when some line of the message is the required heading, ignoring only trailing spaces, tabs and CRs.
+
+    A line ends at a line feed only, so a lone carriage return does not end a line.
+    """
+    return any(line.rstrip(" \t\r") == REQUIRED_HEADING for line in message.split("\n"))
+
+
 def review_awaits_check(event, state):
     """True when a review is open and its task is no longer running, so this Stop is the one that checks it."""
     return review_is_open(state) and not open_review_is_running(state, event.get("background_tasks"))
@@ -36,7 +46,7 @@ def decide_review_heading(event, state):
         return None
     if event.get("stop_hook_active"):
         return None
-    if REQUIRED_HEADING in (event.get("last_assistant_message") or ""):
+    if has_heading_line(event.get("last_assistant_message") or ""):
         return None
     return Decision(BLOCK, STOP_REASON)
 

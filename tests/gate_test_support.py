@@ -246,6 +246,10 @@ class GateTestCase(unittest.TestCase):
         record = load_module("record")
         return [record.handle_record(event, self.ledger_root) for event in events]
 
+    def reset_ledger(self):
+        """Delete every ledger file, so the next recorded event starts a new ledger."""
+        shutil.rmtree(self.ledger_root, ignore_errors=True)
+
     def handle_read(self, event):
         return load_module("read_gate").handle_read_gate(event, self.ledger_root, self.docs_root)
 
