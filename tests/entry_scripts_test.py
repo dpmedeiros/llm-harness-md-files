@@ -117,6 +117,17 @@ class ScriptOutputTest(support.ScriptTestCase):
         self.assert_silent(result)
         self.assertEqual([{"kind": "read", "path": NOTES_FILE}], self.logged_entries("main"))
 
+    def test_given_a_report_findings_event_on_stdin_when_record_runs_then_it_prints_nothing_and_creates_no_ledger(self):
+        # Given
+        event = support.post_report_findings()
+
+        # When
+        result = self.run_script_on("record.py", event)
+
+        # Then
+        self.assert_silent(result)
+        self.assertFalse(os.path.exists(os.path.join(self.workdir, "llm-harness-gate")))
+
     def test_given_a_stop_event_with_no_ledger_when_review_heading_runs_then_it_prints_nothing(self):
         # Given
         event = support.stop_event("Done.")

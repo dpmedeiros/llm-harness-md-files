@@ -2,7 +2,7 @@
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "Read|Skill|ReportFindings",
+        "matcher": "Read|Skill",
         "hooks": [
           {
             "type": "command",

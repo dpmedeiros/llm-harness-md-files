@@ -5,7 +5,9 @@ hooks directory and imports a module on first use, so a missing module fails eac
 test collection.
 
 State is never built by hand: tests feed synthetic events through ``ledger_entries`` and ``state_from_entries``, or
-record events with ``handle_record`` and let the handlers load them back from the ledger directory.
+record events with ``handle_record`` and let the handlers load them back from the ledger directory. No tool event
+produces an ``unreview`` entry, because only the Stop hook closes a review; a test that needs one on its own takes it
+from ``ledger_state.unreview_entry``.
 """
 import collections
 import importlib
@@ -219,12 +221,15 @@ class GateTestCase(unittest.TestCase):
     def docs_reads(self, *relatives, actor=MAIN, prompt_id=PROMPT_ID):
         return [post_read(path, actor, prompt_id) for path in self.docs_paths(*relatives)]
 
-    def state_after(self, *events):
+    def entries_after(self, *events):
         ledger_state = load_module("ledger_state")
         entries = []
         for event in events:
             entries.extend(ledger_state.ledger_entries(event))
-        return ledger_state.state_from_entries(entries)
+        return entries
+
+    def state_after(self, *events):
+        return load_module("ledger_state").state_from_entries(self.entries_after(*events))
 
     def decide_read(self, event, after=()):
         state = self.state_after(*after)

@@ -43,7 +43,7 @@ From a local clone, use `claude plugin marketplace add .` in place of the first 
 - **Delegate code edits.** The main thread gets a prompt before it edits a code file.
 - **No `javap`.** The Bash tool denies it and points at the sources-jar procedure.
 - **New scripts need tests.** `git commit` prompts when a new script is staged with no test file.
-- **Review heading.** After a review skill runs, the first final message that can carry its findings is blocked once if it lacks `## Clean code and architecture`. A review running in the background is checked when it reports, not when it starts.
+- **Review heading.** After a review skill runs, the first final message that can carry its findings is blocked once if it lacks `## Clean code and architecture`. A review running in the background is checked when it reports, not when it starts, and a review reported through `ReportFindings` is checked too.
 
 Each gate checks that a read happened, not that the guide was followed. The hook fails open: an internal error allows the call and prints a warning. Known gaps:
 

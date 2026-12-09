@@ -17,7 +17,7 @@ READ_GATE_MATCHER = "Edit|Write|MultiEdit|NotebookEdit|Agent|Skill|ExitPlanMode"
 
 # (event, matcher or None for no matcher, script)
 EXPECTED_ROUTES = (
-    ("PostToolUse", "Read|Skill|ReportFindings", "record.py"),
+    ("PostToolUse", "Read|Skill", "record.py"),
     ("UserPromptExpansion", None, "record.py"),
     ("PreToolUse", READ_GATE_MATCHER, "read_gate.py"),
     ("PreToolUse", "Bash", "shell_guard.py"),

@@ -3,7 +3,8 @@
 A review stays open from the call that opened it until the first Stop that finds its task no longer running. That Stop
 checks the reply for the heading and closes the review with an `unreview` entry, so the same review is never blocked
 twice. A review launched in the background is still running at the Stop that ends its launching turn, and its findings
-arrive in a later turn.
+arrive in a later turn. A `ReportFindings` call changes none of this: it writes no entry, so a review reported through
+that tool is checked at its Stop like any other.
 """
 import os
 import sys
@@ -48,6 +49,32 @@ def background_tasks_that_do_not_show_the_review_running():
         "an id that is not a string": [{"id": [task_id], "status": "running"}],
         "a task that is no longer running": [{"id": task_id, "status": "completed"}],
         "an empty list": [],
+    }
+
+
+def report_findings_calls_around_a_review():
+    """A review, a ReportFindings call and the Stop that follows, each under the name of where the call sits."""
+    message = "Reported through the findings tool."
+    return {
+        "after the review": (
+            [support.post_skill("code-review"), support.post_report_findings()],
+            support.stop_event(message),
+        ),
+        "before the review": (
+            [support.post_report_findings(), support.post_skill("code-review")],
+            support.stop_event(message),
+        ),
+        "in another turn than the review's, which stops": (
+            [
+                support.post_skill("code-review", prompt_id=support.PROMPT_ID),
+                support.post_report_findings(prompt_id=support.OTHER_PROMPT_ID),
+            ],
+            support.stop_event(message, prompt_id=support.PROMPT_ID),
+        ),
+        "in the later turn that delivers a background review's findings": (
+            [support.post_background_review(), support.post_report_findings(prompt_id=support.OTHER_PROMPT_ID)],
+            findings_stop(message),
+        ),
     }
 
 
@@ -121,52 +148,16 @@ class DecideReviewHeadingTest(support.GateTestCase):
         # Then
         self.assert_decision(decision, "block")
 
-    def test_given_findings_were_reported_through_the_tool_after_the_review_when_stopping_then_it_is_not_blocked(self):
-        # Given
-        usage = [support.post_skill("code-review"), support.post_report_findings()]
-        event = support.stop_event("Reported through the findings tool.")
+    def test_given_a_report_findings_call_around_a_review_when_the_reply_lacks_the_heading_then_it_is_blocked(self):
+        # Given a ReportFindings call in each position around a review, none of which closes it
+        for position, (usage, event) in report_findings_calls_around_a_review().items():
+            with self.subTest(report_findings=position):
+                # When
+                decision = self.decide_heading(event, after=usage)
 
-        # When
-        decision = self.decide_heading(event, after=usage)
-
-        # Then
-        self.assertIsNone(decision)
-
-    def test_given_findings_were_reported_before_the_review_when_stopping_then_it_is_blocked(self):
-        # Given
-        usage = [support.post_report_findings(), support.post_skill("code-review")]
-        event = support.stop_event("Done.")
-
-        # When
-        decision = self.decide_heading(event, after=usage)
-
-        # Then
-        self.assert_decision(decision, "block")
-
-    def test_given_findings_were_reported_in_another_turn_when_the_review_turn_stops_then_it_is_not_blocked(self):
-        # Given findings reported under a different prompt id than the review's, which still close the review
-        usage = [
-            support.post_skill("code-review", prompt_id=support.PROMPT_ID),
-            support.post_report_findings(prompt_id=support.OTHER_PROMPT_ID),
-        ]
-        event = support.stop_event("Done.", prompt_id=support.PROMPT_ID)
-
-        # When
-        decision = self.decide_heading(event, after=usage)
-
-        # Then
-        self.assertIsNone(decision)
-
-    def test_given_findings_were_reported_in_a_later_turn_when_that_turn_stops_then_it_is_not_blocked(self):
-        # Given a background review launched in the first turn and closed by ReportFindings in the second
-        usage = [support.post_background_review(), support.post_report_findings(prompt_id=support.OTHER_PROMPT_ID)]
-        event = findings_stop("Reported through the findings tool.")
-
-        # When
-        decision = self.decide_heading(event, after=usage)
-
-        # Then
-        self.assertIsNone(decision)
+                # Then
+                self.assert_decision(decision, "block")
+                self.assertIn(HEADING, decision.reason)
 
     def test_given_the_exempt_standards_review_when_the_reply_lacks_the_heading_then_it_is_not_blocked(self):
         # Given
@@ -377,17 +368,6 @@ class HandleReviewHeadingTest(support.GateTestCase):
         # Then
         self.assertIsNone(output)
 
-    def test_given_findings_reported_through_the_tool_after_a_review_when_stopping_then_it_is_not_blocked(self):
-        # Given
-        self.record(support.post_skill("engineering:code-review"), support.post_report_findings())
-        event = support.stop_event("Reported through the findings tool.")
-
-        # When
-        output = self.handle_heading(event)
-
-        # Then
-        self.assertIsNone(output)
-
     def test_given_a_typed_review_command_without_the_heading_when_the_main_thread_stops_then_it_is_blocked(self):
         # Given
         self.record(support.slash_command("code-review"))
@@ -565,6 +545,63 @@ class HandleBackgroundReviewTest(support.GateTestCase):
         self.record(support.post_skill("code-review", tool_response=response))
         before = self.main_ledger()
         event = support.stop_event("Findings: none.", background_tasks=[])
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assert_stop_block_output(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_findings_reported_through_the_tool_when_the_stop_lacks_the_heading_then_it_blocks_and_closes(self):
+        # Given a review and a ReportFindings call, neither of which wrote an unreview entry
+        self.record(support.post_skill("code-review"), support.post_report_findings())
+        before = self.main_ledger()
+        event = support.stop_event("Reported through the findings tool.")
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assert_stop_block_output(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_findings_reported_through_the_tool_when_the_stop_has_the_heading_then_it_closes_the_review(self):
+        # Given
+        self.record(support.post_skill("code-review"), support.post_report_findings())
+        before = self.main_ledger()
+        event = support.stop_event("Reported through the findings tool.\n\n" + HEADING + "\n- Nothing to flag.")
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_findings_reported_through_the_tool_and_the_stop_blocked_when_it_stops_again_then_it_is_silent(self):
+        # Given the first Stop was blocked, which closed the review
+        self.record(support.post_skill("code-review"), support.post_report_findings())
+        self.assert_stop_block_output(self.handle_heading(support.stop_event("Reported through the findings tool.")))
+        before = self.main_ledger()
+        event = support.stop_event("Reported through the findings tool.")
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before, self.main_ledger())
+
+    def test_given_a_background_review_and_findings_reported_through_the_tool_when_the_findings_turn_stops_then_blocks(
+        self,
+    ):
+        # Given the findings turn reports through the tool, with the review's task no longer running
+        self.record(
+            support.post_background_review(), support.post_report_findings(prompt_id=support.OTHER_PROMPT_ID)
+        )
+        before = self.main_ledger()
+        event = findings_stop("Reported through the findings tool.")
 
         # When
         output = self.handle_heading(event)
