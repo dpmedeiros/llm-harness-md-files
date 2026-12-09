@@ -42,6 +42,15 @@ def review_calls_without_a_task_id():
     }
 
 
+def report_findings_calls_after_a_review():
+    """A background review followed by a ReportFindings call, each under the name of where the call sits."""
+    review = support.post_background_review()
+    return {
+        "in the same turn": [review, support.post_report_findings()],
+        "in another turn": [review, support.post_report_findings(prompt_id=support.OTHER_PROMPT_ID)],
+    }
+
+
 class LedgerEntriesTest(support.GateTestCase):
     def entries_of(self, event):
         return support.load_module("ledger_state").ledger_entries(event)
@@ -157,15 +166,25 @@ class LedgerEntriesTest(support.GateTestCase):
         # Then
         self.assertEqual([{"kind": "skill", "name": "mattpocock-skills:code-review"}], entries)
 
-    def test_given_a_report_findings_call_when_entries_are_built_then_an_unreview_entry_carries_no_prompt_id(self):
+    def test_given_a_report_findings_call_when_entries_are_built_then_there_are_none(self):
         # Given
-        event = support.post_report_findings(prompt_id=support.OTHER_PROMPT_ID)
+        event = support.post_report_findings()
 
         # When
         entries = self.entries_of(event)
 
         # Then
-        self.assertEqual([{"kind": "unreview"}], entries)
+        self.assertEqual([], entries)
+
+    def test_given_a_subagent_report_findings_call_when_entries_are_built_then_there_are_none(self):
+        # Given
+        event = support.post_report_findings(actor=support.SUBAGENT)
+
+        # When
+        entries = self.entries_of(event)
+
+        # Then
+        self.assertEqual([], entries)
 
     def test_given_a_typed_non_review_command_when_entries_are_built_then_only_a_skill_entry_is_made(self):
         # Given
@@ -287,11 +306,36 @@ class StateFromEntriesTest(support.GateTestCase):
         # Then
         self.assert_decision(decision, "block")
 
+    def test_given_two_open_reviews_when_a_report_findings_call_follows_then_each_review_keeps_its_task_id(self):
+        # Given each review's task is the one that is running
+        ledger_state = support.load_module("ledger_state")
+        usage = [
+            support.post_background_review(),
+            support.post_background_review(support.OTHER_TASK_ID, prompt_id=support.OTHER_PROMPT_ID),
+            support.post_report_findings(prompt_id=support.THIRD_PROMPT_ID),
+        ]
+        state = self.state_after(*usage)
+        for task_id in (support.REVIEW_TASK_ID, support.OTHER_TASK_ID):
+            with self.subTest(running_task=task_id):
+                # When
+                is_running = ledger_state.open_review_is_running(state, [support.running_task(task_id)])
+
+                # Then
+                self.assertTrue(is_running)
+
 
 class ReviewIsOpenTest(support.GateTestCase):
     def is_open_after(self, *events):
         ledger_state = support.load_module("ledger_state")
         return ledger_state.review_is_open(self.state_after(*events))
+
+    def is_open_in(self, entries):
+        ledger_state = support.load_module("ledger_state")
+        return ledger_state.review_is_open(ledger_state.state_from_entries(entries))
+
+    def closing_entry(self):
+        """The entry the Stop hook appends when it closes a review."""
+        return support.load_module("ledger_state").unreview_entry()
 
     def test_given_no_entries_when_asked_then_no_review_is_open(self):
         # When
@@ -340,53 +384,63 @@ class ReviewIsOpenTest(support.GateTestCase):
         # Then
         self.assertFalse(is_open)
 
-    def test_given_a_review_and_a_later_unreview_in_another_turn_when_asked_then_no_review_is_open(self):
-        # Given the review and the ReportFindings call carry different prompt ids
-        usage = [support.post_background_review(), support.post_report_findings(prompt_id=support.OTHER_PROMPT_ID)]
+    def test_given_a_review_and_a_later_unreview_entry_when_asked_then_no_review_is_open(self):
+        # Given
+        entries = self.entries_after(support.post_background_review()) + [self.closing_entry()]
 
         # When
-        is_open = self.is_open_after(*usage)
+        is_open = self.is_open_in(entries)
 
         # Then
         self.assertFalse(is_open)
 
-    def test_given_an_unreview_before_the_review_when_asked_then_the_review_is_open(self):
+    def test_given_an_unreview_entry_before_the_review_when_asked_then_the_review_is_open(self):
         # Given
-        usage = [support.post_report_findings(), support.post_background_review()]
+        entries = [self.closing_entry()] + self.entries_after(support.post_background_review())
 
         # When
-        is_open = self.is_open_after(*usage)
+        is_open = self.is_open_in(entries)
 
         # Then
         self.assertTrue(is_open)
 
-    def test_given_two_reviews_and_one_later_unreview_when_asked_then_no_review_is_open(self):
+    def test_given_two_reviews_and_one_later_unreview_entry_when_asked_then_no_review_is_open(self):
         # Given
-        usage = [
+        reviews = self.entries_after(
             support.post_background_review(),
             support.post_background_review(support.OTHER_TASK_ID, prompt_id=support.OTHER_PROMPT_ID),
-            support.post_report_findings(prompt_id=support.THIRD_PROMPT_ID),
-        ]
+        )
+        entries = reviews + [self.closing_entry()]
 
         # When
-        is_open = self.is_open_after(*usage)
+        is_open = self.is_open_in(entries)
 
         # Then
         self.assertFalse(is_open)
 
-    def test_given_a_review_after_an_unreview_that_closed_an_earlier_one_when_asked_then_a_review_is_open(self):
+    def test_given_a_review_after_an_unreview_entry_that_closed_an_earlier_one_when_asked_then_a_review_is_open(self):
         # Given
-        usage = [
-            support.post_background_review(),
-            support.post_report_findings(),
-            support.post_background_review(support.OTHER_TASK_ID, prompt_id=support.OTHER_PROMPT_ID),
-        ]
+        first_review = self.entries_after(support.post_background_review())
+        later_review = self.entries_after(
+            support.post_background_review(support.OTHER_TASK_ID, prompt_id=support.OTHER_PROMPT_ID)
+        )
+        entries = first_review + [self.closing_entry()] + later_review
 
         # When
-        is_open = self.is_open_after(*usage)
+        is_open = self.is_open_in(entries)
 
         # Then
         self.assertTrue(is_open)
+
+    def test_given_a_review_and_a_later_report_findings_call_when_asked_then_the_review_is_still_open(self):
+        # Given a background review and a ReportFindings call in each position after it
+        for position, usage in report_findings_calls_after_a_review().items():
+            with self.subTest(report_findings=position):
+                # When
+                is_open = self.is_open_after(*usage)
+
+                # Then
+                self.assertTrue(is_open)
 
     def test_given_open_reviews_with_and_without_task_ids_when_the_state_is_built_then_it_is_hashable(self):
         # Given

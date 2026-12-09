@@ -1,4 +1,4 @@
-"""Ledger state: what an agent did, as ledger entries, and what those entries say, as a `State`.
+"""Ledger state: what happened, as ledger entries, and what those entries say, as a `State`.
 
 Pure, with no file I/O. `ledger_store` persists the entries. Callers treat `State` as opaque and ask it through
 `was_read`, `reduction_review_done`, `review_is_open` and `open_review_is_running`.
@@ -70,8 +70,6 @@ def post_tool_entries(event):
         return read_entries(tool_input)
     if tool_name == "Skill":
         return skill_entries(tool_input.get("skill"), event.get("tool_response"))
-    if tool_name == "ReportFindings":
-        return [unreview_entry()]
     return []
 
 

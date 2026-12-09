@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Review heading: a Stop hook that blocks a review reply that lacks the clean code section (rule 9).
 
-The ledger that `record.py` writes says whether a review is open. A review stays open until the first Stop that finds
-its task no longer running, so a review launched in the background is checked when its findings arrive, not when the
-turn that launched it ends. That Stop blocks the reply when it has no `## Clean code and architecture` heading, and
-the hook closes the review with an `unreview` entry so the same review is never blocked twice. Every gate is a proxy:
-it proves a heading is present, not that the guides were applied. The check is a discipline aid, not a security
-control, so any internal error allows the stop and prints a visible warning.
+The ledger says whether a review is open: `record.py` writes the `review` entries and this hook writes the `unreview`
+entries. A review stays open until the first Stop that finds its task no longer running, so a review launched in the
+background is checked when its findings arrive, not when the turn that launched it ends. That Stop blocks the reply
+when it has no `## Clean code and architecture` heading, and the hook closes the review so the same review is never
+blocked twice. Every gate is a proxy: it proves a heading is present, not that the guides were applied. The check is a
+discipline aid, not a security control, so any internal error allows the stop and prints a visible warning.
 """
 import os
 import sys

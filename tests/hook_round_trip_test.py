@@ -113,6 +113,29 @@ class RecordThenGateTest(support.ScriptTestCase):
         # Then
         self.assert_silent(result)
 
+    def test_given_findings_reported_through_the_tool_when_the_reply_lacks_the_heading_then_review_heading_blocks(self):
+        # Given a review followed by a ReportFindings call, both run through record.py
+        self.record_all([support.post_skill("engineering:code-review"), support.post_report_findings()])
+        stop = support.stop_event("Reported through the findings tool.")
+
+        # When
+        result = self.run_script_on("review_heading.py", stop)
+
+        # Then
+        self.assert_blocked_stop(result)
+
+    def test_given_findings_reported_through_the_tool_and_the_stop_blocked_when_it_stops_again_then_it_is_silent(self):
+        # Given a first Stop that was blocked, which the script recorded as closing the review
+        self.record_all([support.post_skill("engineering:code-review"), support.post_report_findings()])
+        stop = support.stop_event("Reported through the findings tool.")
+        self.assert_blocked_stop(self.run_script_on("review_heading.py", stop))
+
+        # When
+        result = self.run_script_on("review_heading.py", stop)
+
+        # Then
+        self.assert_silent(result)
+
     def test_given_a_ledger_that_cannot_be_written_when_the_findings_turn_stops_then_review_heading_fails_open(self):
         # Given a finished background review in a read-only ledger, so closing it fails
         self.record_all([support.post_background_review()])

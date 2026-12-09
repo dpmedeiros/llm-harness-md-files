@@ -20,7 +20,6 @@ def events_with_entries():
         support.post_skill("engineering:code-review"),
         support.post_background_review(),
         support.post_skill("mattpocock-skills:tdd"),
-        support.post_report_findings(),
         support.slash_command("code-review"),
     )
 
@@ -73,15 +72,40 @@ class HandleRecordTest(support.GateTestCase):
         self.assertIn({"kind": "skill", "name": "code-review"}, entries)
         self.assertIn({"kind": "review", "task_id": support.REVIEW_TASK_ID}, entries)
 
-    def test_given_a_report_findings_call_when_recorded_then_an_unreview_entry_is_appended(self):
+    def test_given_a_report_findings_call_when_recorded_then_nothing_is_returned_and_nothing_is_written(self):
         # Given
         event = support.post_report_findings()
 
         # When
-        self.record(event)
+        outputs = self.record(event)
 
         # Then
-        self.assertEqual([{"kind": "unreview"}], self.ledger_entries_on_disk("main"))
+        self.assertEqual([None], outputs)
+        self.assertEqual([], support.files_under(self.ledger_root))
+
+    def test_given_a_subagent_report_findings_call_when_recorded_then_nothing_is_returned_and_nothing_is_written(self):
+        # Given
+        event = support.post_report_findings(actor=support.SUBAGENT)
+
+        # When
+        outputs = self.record(event)
+
+        # Then
+        self.assertEqual([None], outputs)
+        self.assertEqual([], support.files_under(self.ledger_root))
+
+    def test_given_a_recorded_review_when_a_report_findings_call_is_recorded_then_the_ledger_is_unchanged(self):
+        # Given
+        self.record(support.post_skill("engineering:code-review"))
+        before = self.ledger_entries_on_disk("main")
+        event = support.post_report_findings()
+
+        # When
+        outputs = self.record(event)
+
+        # Then
+        self.assertEqual([None], outputs)
+        self.assertEqual(before, self.ledger_entries_on_disk("main"))
 
     def test_given_a_typed_review_command_with_no_guides_read_when_recorded_then_it_is_recorded_and_not_denied(self):
         # Given
