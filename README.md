@@ -37,6 +37,8 @@ claude plugin install harness-gate@llm-harness
 
 From a local clone, use `claude plugin marketplace add .` in place of the first command, then start a new session.
 
+`.claude-plugin/plugin.json` sets `version`, and Claude Code gives users a new copy of the plugin only when that value changes. Bump it in every change that merges, including edits to the guides in `dpmedeiros-llm-harness/`, because the plugin's files are the whole repository. After a merge, run `claude plugin update harness-gate@llm-harness` to pick up the new version.
+
 - **Read the guide first.** An agent's first code edit is denied until it has read `CODE_STYLE.md`, `CLEAN_ARCHITECTURE.md` and the language's file under `code-style/` when one exists. The same gate covers editing a skill (`SKILL_AUTHORING.md`), dispatching a coding agent (`references/implementation.md`), running a code or security review skill (`CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md`) and leaving plan mode (the architectural reduction review).
 - **Delegate code edits.** The main thread gets a prompt before it edits a code file.
 - **No `javap`.** The Bash tool denies it and points at the sources-jar procedure.
