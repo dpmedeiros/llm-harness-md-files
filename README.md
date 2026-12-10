@@ -31,14 +31,21 @@ Run `./install.sh <config-dir>` with the harness's config directory. It makes th
 
 The repository is also a Claude Code plugin, `harness-gate`, whose hooks enforce the rules in `AGENTS.md` that a script can check. The Codex package is described below.
 
+Install Harness Gate from the shared marketplace. If you installed it from this repository's old marketplace, remove that copy before installing from the shared catalog. [Agent Plugin Marketplace](https://github.com/dpmedeiros/agent-plugin-marketplace)
+
 ```sh
-claude plugin marketplace add dpmedeiros/llm-harness-md-files
-claude plugin install harness-gate@llm-harness
+claude plugin marketplace add dpmedeiros/agent-plugin-marketplace
+claude plugin install harness-gate@agent-plugin-marketplace
 ```
 
-From a local clone, use `claude plugin marketplace add .` in place of the first command, then start a new session.
+Start a new session to load the hooks.
 
-The whole repository ships with the plugin. Apply the [plugin version rules](dpmedeiros-llm-harness/SKILL_AUTHORING.md#plugin-versions) to `plugin.json` and `.claude-plugin/plugin.json`. After a merge, run `claude plugin update harness-gate@llm-harness` to pick up the new version.
+The whole repository ships with the plugin. Apply the [plugin version rules](dpmedeiros-llm-harness/SKILL_AUTHORING.md#plugin-versions) to `plugin.json` and `.claude-plugin/plugin.json`. After the shared marketplace points to a new version, refresh the marketplace and update the plugin.
+
+```sh
+claude plugin marketplace update agent-plugin-marketplace
+claude plugin update harness-gate@agent-plugin-marketplace
+```
 
 - **Read the guide first.** An agent's first code edit is denied until it has read `CODE_STYLE.md`, `CLEAN_ARCHITECTURE.md` and the language's file under `code-style/` when one exists. The same gate covers editing a skill (`SKILL_AUTHORING.md`), dispatching a coding agent (`references/implementation.md`), running a code or security review skill (`CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md`) and leaving plan mode (the architectural reduction review).
 - **Delegate code edits.** The main thread gets a prompt before it edits a code file.
@@ -63,11 +70,11 @@ Each gate checks that a read happened, not that the guide was followed. The hook
 `harness-gate` blocks `javap` command segments before Codex runs them through its Bash tool. The hook points to the Maven sources-jar procedure. It uses the command parser described above and shares its limits for nested shell commands and substitutions.
 
 ```sh
-codex plugin marketplace add dpmedeiros/llm-harness-md-files --ref main
-codex plugin add harness-gate@llm-harness
+codex plugin marketplace add dpmedeiros/agent-plugin-marketplace --ref main
+codex plugin add harness-gate@agent-plugin-marketplace
 ```
 
-From a local clone, run `codex plugin marketplace add .` in place of the first command. Start a new session and use `/hooks` to review and trust the Bash hook. If it does not appear, check that `harness-gate@llm-harness` is installed and that its displayed source ends in `hooks/codex/hooks.json`. If Codex marks the hook as changed after a plugin update, review the new definition before trusting it. [Codex hook trust](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)
+Start a new session and use `/hooks` to review and trust the Bash hook. If it does not appear, check that `harness-gate@agent-plugin-marketplace` is installed and that its displayed source ends in `hooks/codex/hooks.json`. If Codex marks the hook as changed after a plugin update, review the new definition before trusting it. [Codex hook trust](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)
 
 The written `AGENTS.md` rules still govern guide reads, delegation, reviews, plan exit, and staged tests. Those hooks are deferred for Codex 0.175.0. The standalone Engineering writing plugin supplies its own session-start hook. [Supported and deferred rules](codex-hook-plugin-plan.md#codex-01750-implementation-scope)
 

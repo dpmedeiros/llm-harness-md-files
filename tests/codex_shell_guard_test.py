@@ -37,19 +37,15 @@ class CodexPluginRegistrationTest(unittest.TestCase):
         self.assertTrue(path.is_file(), f"Missing Codex plugin file: {path.relative_to(REPO_ROOT)}")
         return json.loads(path.read_text(encoding="utf-8"))
 
-    def test_given_the_local_marketplace_when_read_then_it_offers_the_root_harness_gate_plugin(self):
+    def test_given_the_plugin_checkout_when_inspected_then_it_contains_no_marketplace_catalogs(self):
         # Given
-        marketplace_file = REPO_ROOT / ".agents/plugins/marketplace.json"
+        marketplace_paths = (".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json")
 
         # When
-        marketplace = self.read_json(marketplace_file)
+        present_paths = [path for path in marketplace_paths if (REPO_ROOT / path).exists()]
 
         # Then
-        self.assertEqual("llm-harness", marketplace["name"])
-        self.assertEqual(1, len(marketplace["plugins"]))
-        plugin = marketplace["plugins"][0]
-        self.assertEqual("harness-gate", plugin["name"])
-        self.assertEqual({"source": "local", "path": "./"}, plugin["source"])
+        self.assertEqual([], present_paths)
 
     def test_given_the_portable_manifest_when_hooks_are_resolved_then_only_the_bash_guard_is_registered(self):
         # Given
