@@ -38,7 +38,7 @@ Exercise independent architectural judgment when reviewing a design or when the 
 
 ### Architectural reduction review
 
-For design work, follow the project's reduction and transitive-removal procedures if it has them. Otherwise use the installed architectural reduction review skill, including its transitive removal procedure, or its public source: [Architectural reduction review skill](https://github.com/dpmedeiros/agent-engineering-writing-plugin/blob/main/skills/architectural-reduction-review/SKILL.md), [Transitive architectural removal](https://github.com/dpmedeiros/agent-engineering-writing-plugin/blob/main/skills/architectural-reduction-review/SKILL.md#transitive-architectural-removal).
+For design work, follow the project's reduction and transitive-removal procedures if it has them. Otherwise use the installed `architectural-reduction-review` skill. Design Walkthrough supplies the skill and its procedure for tracing what must also be removed after a proposal is rejected. If the skill is unavailable, read its public source. [Architectural reduction review](https://github.com/dpmedeiros/agent-design-walkthrough-plugin/blob/main/skills/architectural-reduction-review/SKILL.md) · [Transitive architectural removal](https://github.com/dpmedeiros/agent-design-walkthrough-plugin/blob/main/skills/architectural-reduction-review/SKILL.md#transitive-architectural-removal)
 
 ## Code Reviews
 

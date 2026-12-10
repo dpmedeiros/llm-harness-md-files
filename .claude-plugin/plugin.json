@@ -1,11 +1,12 @@
 {
   "name": "harness-gate",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Hooks that enforce the AGENTS.md rules a script can check: read the guides before editing code, reviewing or delegating, and a few command checks.",
   "author": {
     "name": "Daniel Medeiros"
   },
   "homepage": "https://github.com/dpmedeiros/llm-harness-md-files",
   "repository": "https://github.com/dpmedeiros/llm-harness-md-files",
+  "license": "Apache-2.0",
   "keywords": ["hooks", "guardrails", "agents", "code-style"]
 }
