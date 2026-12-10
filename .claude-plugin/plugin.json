@@ -1,6 +1,6 @@
 {
   "name": "harness-gate",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Hooks that enforce the AGENTS.md rules a script can check: read the guides before editing code, reviewing or delegating, and a few command checks.",
   "author": {
     "name": "Daniel Medeiros"

@@ -2,9 +2,10 @@
 
 Personal global instructions for coding agents. The instructions and docs are plain Markdown that any harness reading `AGENTS.md` can use. `install.sh` installs them into any config directory; the `CLAUDE.md` it writes matters only to Claude Code. The repository includes guidance for writing, reviewing and styling code and a statistical fingerprint of my writing voice.
 
-## Engineering writing plugin
+## Writing and design plugins
 
-Install Engineering writing and Architectural reduction review from the standalone plugin repository. [Installation instructions](https://github.com/dpmedeiros/agent-engineering-writing-plugin#install-the-skills)
+- Install Engineering Writing for documentation, technical explanations and other engineering communication. [Engineering Writing installation](https://github.com/dpmedeiros/agent-engineering-writing-plugin#install-the-skills)
+- Install Design Walkthrough for architectural reduction reviews. [Design Walkthrough installation](https://github.com/dpmedeiros/agent-design-walkthrough-plugin#install-in-codex)
 
 ## Install
 

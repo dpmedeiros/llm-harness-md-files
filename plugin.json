@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "harness-gate",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Blocks Bash command segments that run javap and points agents to the library's source JAR.",
   "author": {
     "name": "Daniel Medeiros"
