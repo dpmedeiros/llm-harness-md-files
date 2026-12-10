@@ -8,7 +8,11 @@ Read a referenced file once per session, and skip the read when its content is a
 Prefer your org's JIRA CLI tool over MCP when one is available
 
 ## Skill Authoring
-When creating or editing a skill, use the `/skill-creator` skill (if running Claude, or another similar skill if available) unless otherwise stated, and read [SKILL_AUTHORING.md](dpmedeiros-llm-harness/SKILL_AUTHORING.md) before touching a skill file. Its rules apply whether or not skill-creator is invoked. Don't read it unless you're actually working on a skill.
+When creating or editing a skill, use the `/skill-creator` skill (if running Claude, or another similar skill if available) unless otherwise stated, and read [SKILL_AUTHORING.md](dpmedeiros-llm-harness/SKILL_AUTHORING.md) before touching a skill file. Its rules apply whether or not skill-creator is invoked.
+
+## Plugin authoring
+
+Before changing a plugin or its bundled files, read [Plugin versions](dpmedeiros-llm-harness/SKILL_AUTHORING.md#plugin-versions) and follow the plugin's release instructions.
 
 ## Writing code
 Before writing or editing code in a given language, read [CODE_STYLE.md](dpmedeiros-llm-harness/CODE_STYLE.md) and [CLEAN_ARCHITECTURE.md](dpmedeiros-llm-harness/CLEAN_ARCHITECTURE.md). Don't read them unless you're actually writing or editing code.

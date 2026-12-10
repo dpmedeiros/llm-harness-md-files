@@ -1,6 +1,6 @@
-# Skill authoring
+# Skill and plugin authoring
 
-Apply these rules when creating or editing an agent skill.
+Apply the skill sections when creating or editing an agent skill. Apply [Plugin versions](#plugin-versions) when changing a plugin or any of its bundled files.
 
 ## Progressive disclosure
 
@@ -23,3 +23,7 @@ For a near-identical test variant, give a prose instruction instead of repeating
 State the required action directly. Keep conditions and necessary guardrails beside it. Omit commentary that merely announces the directive as the standard or repeats a rejected alternative.
 
 Name the annotation, pattern or command to use. Explain framework mechanics only when the agent needs them to act correctly; explain a directive's reason when it is not obvious.
+
+## Plugin versions
+
+Bump the plugin version in the same change as any edit to the package, including edits to bundled skills, guides, hooks, configuration and assets. Check the current release and use a version that has not already identified a different build. Keep the version consistent across the manifests for all supported hosts and any marketplace entries that declare it. Verify the version before committing and pushing.
