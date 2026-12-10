@@ -77,11 +77,19 @@ def decide_commit(staged):
     return Decision(ASK, COMMIT_REASON + " New scripts: " + ", ".join(added_scripts))
 
 
+def decide_javap(segments):
+    """Rule 7: deny a segment that runs `javap`."""
+    if any(segment[0] == JAVAP_COMMAND for segment in segments):
+        return Decision(DENY, JAVAP_REASON)
+    return None
+
+
 def decide_shell_guard(event, staged_lookup):
     """Rules 7 and 8. The staged files are looked up only when a `git commit` segment is present."""
     segments = bash_segments((event.get("tool_input") or {}).get("command") or "")
-    if any(segment[0] == JAVAP_COMMAND for segment in segments):
-        return Decision(DENY, JAVAP_REASON)
+    javap_decision = decide_javap(segments)
+    if javap_decision is not None:
+        return javap_decision
     if any(is_git_commit(segment) for segment in segments):
         return decide_commit(staged_lookup())
     return None

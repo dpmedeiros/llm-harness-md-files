@@ -1,6 +1,20 @@
 # Plan: enforce AGENTS.md rules with Codex hooks
 
-**December 9, 2026.** Documentation-based Step 0 complete; runtime verification outstanding. No Codex sessions were run.
+**December 9, 2026.** Implemented and verified the supported hooks on Codex CLI 0.175.0 using a disposable `CODEX_HOME` and scripted responses. The guide-read, approval and review gates remain deferred.
+
+## Codex 0.175.0 implementation scope
+
+The harness baseline is `772d301edd02f2a742c91028ee889f4783e45cdd`. The runtime checks used Codex CLI 0.175.0 at release source `e238de1bcd1053af0d24da373a37391f5dd4df63`. [Codex release](https://github.com/openai/codex/releases/tag/rust-v0.175.0)
+
+- **Harness gate (row 7).** The portable manifest registers a single Bash `PreToolUse` hook. It shares the Claude parser, `javap` decision and fail-open output. The installed hook blocked a compound command before its dummy `javap` ran. A grep for `javap` and a Markdown patch both completed. A scratch hook that fed malformed input to the installed script produced a visible warning and let the command run.
+- **Guide reads and dispatch (rows 2–4).** In the discovery session, Bash calls that wrote the same bytes and exited with different statuses produced the same post-hook response string. The pinned source supplies `agent_id` for ordinary thread-spawned children and omits it for hosted-worker tool events that share the root session ID. Defer guide-read enforcement until the runtime provides sufficient read and caller evidence. [Bash post-hook payload](https://github.com/openai/codex/blob/e238de1bcd1053af0d24da373a37391f5dd4df63/codex-rs/core/src/tools/context.rs#L479-L546) · [Tool-hook agent identity](https://github.com/openai/codex/blob/e238de1bcd1053af0d24da373a37391f5dd4df63/codex-rs/core/src/hook_runtime.rs#L1199-L1228)
+- **Approvals and review workflow (rows 1, 5, 6, 8 and 9).** The pinned runtime rejects hook-initiated `ask`. It provides no supported event for the required skill activation, Plan mode exit or review delivery. The `harness-gate` package registers the Bash check for this release. [Approval output parser](https://github.com/openai/codex/blob/e238de1bcd1053af0d24da373a37391f5dd4df63/codex-rs/hooks/src/engine/output_parser.rs#L441-L470) · [Review lifecycle](https://github.com/openai/codex/blob/e238de1bcd1053af0d24da373a37391f5dd4df63/codex-rs/core/src/hook_runtime.rs#L484-L500)
+- **Writing reminder (row 10).** The installed 0.4.1 portable package discovered no hooks. The standalone 0.4.2 source declares the path to its existing `SessionStart` hook. In a fresh install Codex listed one hook, accepted trust for its exact definition, and included the reminder in the next request at startup and after manual compaction. The cached guide path resolved. [Portable hook discovery](https://github.com/openai/codex/blob/e238de1bcd1053af0d24da373a37391f5dd4df63/codex-rs/core-plugins/src/loader.rs#L1185-L1251)
+- **Tests (row 11).** The link checker is shared. The existing suite and seven added Codex tests passed on Python 3.14.10. The hook modules passed a Python 3.9 grammar check. A Python 3.9 runtime was unavailable.
+
+The release test loaded the Bash check and the writing reminder in the same Codex session. A plugin can register multiple handlers, including handlers for the same event. [Codex hook configuration](https://learn.chatgpt.com/docs/hooks#config-shape)
+
+The discovery and release checks used the installed Codex binary with a local scripted Responses endpoint. The source review and failed-read probe were sufficient to defer the guide hooks, so the discovery run omitted the child and skill probes. No paid model requests were made. The production Codex configuration and remote repositories were not changed.
 
 ## Goal and constraints
 
@@ -24,7 +38,7 @@ Sources inspected:
 
 ### Contract decisions
 
-Codex discovers default hooks/hooks.json when its selected manifest does not specify hooks. An explicit hooks declaration replaces that discovery, so use a separate Codex registration file in this repo and reference it through root plugin.json extensions.com.openai.hooks. Keep the Claude configuration unchanged. The existing quoted CLAUDE_PLUGIN_ROOT path is compatible; PLUGIN_ROOT and PLUGIN_DATA are also available. Trust is separate from installation, and changed scripts may require renewed review. Use the existing marketplace pattern. Distribute through the local Git marketplace rather than assume public-directory lifecycle-hook support.
+Codex 0.175.0 discovers a default `hooks/hooks.json` for legacy manifests. Portable manifests require an explicit hook declaration. Use a separate Codex registration file in this repo and reference it through `extensions.com.openai.hooks` in the root `plugin.json`. The quoted `CLAUDE_PLUGIN_ROOT` path is compatible, and `PLUGIN_ROOT` and `PLUGIN_DATA` are also available. Review the exact installed definition before trusting it. Distribute through the local Git marketplace.
 
 PreToolUse and PostToolUse cover Bash (including exec_command), apply_patch and most local function tools including spawn_agent. Edit/Write and Agent are matcher aliases, not necessarily event tool names. Tool arguments and results differ by route. Shell results may arrive on completion via write_stdin. Hosted and specialized paths can be outside coverage. PreToolUse deny is compatible with the existing JSON serializer, but ask is parsed and unsupported; PermissionRequest cannot create an approval prompt on a call that needs none. Defer Codex hook enforcement for rows 1 and 8 until native ask is implemented; retain their written guidance and Claude behavior. Keep ASK in the shared decision model, translate it to no hook decision in Codex, and never serialize the unsupported value. Do not implement a stateful authorization workaround, replace ask with deny or advisory output, or install execution-policy prompt rules as a substitute. Execution-policy prefix matching governs sandbox approval and cannot express these dynamic conditions. Revisit the two rows only when a version-matched official contract supports hook-initiated approval.
 
@@ -43,7 +57,7 @@ SessionStart can inject stdout as developer context, including after root compac
 | 7 | Deny javap command segment | Direct reuse for supported Bash path, subject to one integration smoke. |
 | 8 | Ask about newly staged scripts without staged tests | Deferred until native hook-initiated approval is supported. Keep the shared staged-file classifier and Claude ASK behavior; no Codex Git-index lookup for this rule. |
 | 9 | Review report heading, block once | Reuse exact heading check and Stop serializer; defer shipping until review activation and report completion can be attributed. Only ship a narrower synchronous-review variant with explicit owner acceptance and evidence. |
-| 10 | Prompt read of WRITING.md at startup and after compaction | Existing v0.4.1 hook already meets documented contract. Verify discovery/trust and delivery; no new Codex script or duplicated hook. |
+| 10 | Prompt read of WRITING.md at startup and after compaction | The standalone 0.4.2 portable manifest registers the existing hook. Discovery, trust and delivery were verified on Codex 0.175.0. |
 | 11 | Relative link/anchor test | Reuse unchanged. |
 
 ### What not to hook
@@ -69,7 +83,7 @@ Keep one implementation of policy. Introduce only the small Codex-specific parts
 - Keep review heading checking independent of lifecycle recording. Current main assumes Claude background_tasks and agentId; these are not established Codex inputs. If a supported invocation and agent lifecycle correlation exists, track active review IDs and completion/report delivery separately; SubagentStop alone is not proof the parent has presented the report. Close exactly the review being checked before requesting one continuation. No blanket Stop enforcement. Preserve standards-review exemption for heading only, not row 5. Treat missing final text as unknown if report delivery is not established.
 - Keep row 7 and row 8 shell policy shared, but enable only row 7 for Codex. Do not invoke the staged lookup solely to evaluate the deferred row 8. Existing shell parser gaps include nested shell/command substitution and option wrappers; existing git stage lookup does not model same-command add/commit, changed working directories or git -C effects. Do not silently expand scope. Existing staged lookup returns [] on git failure, so distinguish that failure from a verified empty index if surfacing a warning; this is optional shared hardening, not a prerequisite to row 7.
 
-## Step 0B — minimal runtime and source verification (not run)
+## Step 0B — minimal runtime and source verification
 
 ### B0. No model calls
 
@@ -97,7 +111,7 @@ Store version, event schema excerpts, fixture names, observations and supported 
 4. Separate fixer and read-only reviewer examine the diff against the original rules and observed evidence; verify no Claude regression, no silent policy changes, no unsupported output, no duplication. Report coverage and limitations.
 5. Run Python 3.9-compatible unittest suite, links test, links fixture test and install test. Preserve existing suite and test names. Run adapter scripts directly with JSON stdin and local temp Git fixture repositories, including the existing Claude staged-file lookup regression tests. Codex must not perform that lookup for deferred row 8. No Codex credits needed.
 6. Document Codex installation/trust, supported and deferred rows, the lack of hook-initiated approval, paths/coverage gaps and troubleshooting. No manual registration unless automatic discovery fails on the pinned version. No changes to shared guidance without owner approval.
-7. Writing plugin: do not implement a duplicate Codex SessionStart hook. Version 0.4.1 already uses the compatible default path, no matcher, plain echo, and conditional reread policy. Check installed behavior; fix only a demonstrated issue. If no repo change is necessary, no release or PR is necessary. Measure actual startup instruction token cost if a tokenizer/usage evidence is available; distinguish it from cost of reading the full guide.
+7. Writing plugin: register the existing `SessionStart` hook in its portable manifest. Keep the same reminder command and conditional reread policy. Measure actual instruction token cost if a tokenizer or usage evidence is available. Account for reading the full guide separately.
 8. Do not install into owner configuration until approved. Keep local marketplace distribution distinct from public directory submission.
 
 ## Verification and cost control
@@ -111,12 +125,10 @@ Release smoke: verify trusted installed plugin starts; for supported rows, demon
 ## Owner decisions (before affected implementation)
 
 - Resolved for this revision: defer rows 1 and 8 in Codex, retain written guidance and shared ASK. No approval emulation or extra runtime tests; revisit after documented native support.
-- If trustworthy per-agent attribution is unavailable, accept reduced scope (only reliably identifiable main-thread events, if any) or defer read gates entirely?
-- Accept separate Codex registration/adapters within the same repo? Proposed default: yes; preserve Claude hooks/hooks.json.
-- If only synchronous review tracking is possible, accept its explicitly reduced coverage or defer row 9 entirely?
+- Deferred rows 2–4 until Codex supplies sufficient read and caller evidence.
+- Used separate Codex registration in this repo and preserved the Claude `hooks/hooks.json` registration.
+- Deferred row 9. A synchronous review variant requires an attributable review event and explicit acceptance of its reduced coverage.
 
 ## Status
 
-Revised following the approval-semantics discussion: native ask support is a future prerequisite for Codex enforcement of rows 1 and 8.
-
-Documentation research and plan revision complete. Runtime behavior, target installed version, costs and implementation remain unverified. Only this plan file was updated; no Codex invocation or additional Codex credits consumed. The v0.4.1 tag did not resolve; the writing manifest and source blobs were verified at the pinned commit identified above. This plan does not authorize implementation or installation.
+Harness Gate 0.1.6 packages the verified Bash hook. The Engineering Writing 0.4.2 manifest change is prepared in its standalone repository. Installation into the owner's configuration requires separate authorization.

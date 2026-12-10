@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "harness-gate",
+  "version": "0.1.6",
+  "description": "Blocks Bash command segments that run javap and points agents to the library's source JAR.",
+  "author": {
+    "name": "Daniel Medeiros"
+  },
+  "repository": "https://github.com/dpmedeiros/llm-harness-md-files",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/codex/hooks.json",
+      "interface": {
+        "displayName": "Harness gate",
+        "shortDescription": "Blocks javap in Bash",
+        "category": "Developer Tools"
+      }
+    }
+  }
+}

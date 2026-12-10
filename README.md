@@ -28,7 +28,7 @@ Run `./install.sh <config-dir>` with the harness's config directory. It makes th
 
 ## Hooks plugin (Claude Code)
 
-The repository is also a Claude Code plugin, `harness-gate`, whose hooks enforce the rules in `AGENTS.md` that a script can check. Hooks run only in Claude Code. Other harnesses still get the rules as text.
+The repository is also a Claude Code plugin, `harness-gate`, whose hooks enforce the rules in `AGENTS.md` that a script can check. The Codex package is described below.
 
 ```sh
 claude plugin marketplace add dpmedeiros/llm-harness-md-files
@@ -56,6 +56,19 @@ Each gate checks that a read happened, not that the guide was followed. The hook
 `python3 -I -m unittest discover -s tests -p '*_test.py'` runs the hook's tests. `sh tests/links_test.sh` checks that every relative link in the docs resolves, and `sh tests/links_checker_test.sh` tests that checker.
 
 `evals/` holds six cases that run real sessions with and without the plugin and score the difference with `claude plugin eval`. They are billed runs, so [evals/README.md](evals/README.md) gives the command and a cost estimate.
+
+## Hooks plugin (Codex)
+
+`harness-gate` blocks `javap` command segments before Codex runs them through its Bash tool. The hook points to the Maven sources-jar procedure. It uses the command parser described above and shares its limits for nested shell commands and substitutions.
+
+```sh
+codex plugin marketplace add dpmedeiros/llm-harness-md-files --ref main
+codex plugin add harness-gate@llm-harness
+```
+
+From a local clone, run `codex plugin marketplace add .` in place of the first command. Start a new session and use `/hooks` to review and trust the Bash hook. If it does not appear, check that `harness-gate@llm-harness` is installed and that its displayed source ends in `hooks/codex/hooks.json`. If Codex marks the hook as changed after a plugin update, review the new definition before trusting it. [Codex hook trust](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)
+
+The written `AGENTS.md` rules still govern guide reads, delegation, reviews, plan exit, and staged tests. Those hooks are deferred for Codex 0.175.0. The standalone Engineering writing plugin supplies its own session-start hook. [Supported and deferred rules](codex-hook-plugin-plan.md#codex-01750-implementation-scope)
 
 ## What's in the repo
 
