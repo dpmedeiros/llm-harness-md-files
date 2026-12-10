@@ -5,6 +5,10 @@ checks the reply for the heading and closes the review with an `unreview` entry,
 twice. A review launched in the background is still running at the Stop that ends its launching turn, and its findings
 arrive in a later turn. A `ReportFindings` call changes none of this: it writes no entry, so a review reported through
 that tool is checked at its Stop like any other.
+
+A reply has the section when one of its lines is the heading and nothing else but trailing spaces, tabs or a carriage
+return. A line ends at a newline, so a carriage return that is not followed by one does not end it. A reply that only
+mentions the heading text, in a sentence, a list item, a quote or inline code, does not.
 """
 import os
 import sys
@@ -21,6 +25,9 @@ UNREVIEW = {"kind": "unreview"}
 BLOCKING_REVIEW_SKILLS = ("code-review", "security-review", "engineering:code-review", "off-platform-core:code-review")
 LAUNCH_MESSAGE = "The review is running in the background."
 FINDINGS_MESSAGE = "The review found one bug."
+NO_FINDINGS_MESSAGE = "Findings: none."
+# The final message of a real session that closed a review without the section: a sentence, not a heading line.
+CAPTURED_MENTION = "I left out the `" + HEADING + "` section, as you asked."
 
 
 def launching_stop(stop_hook_active=False):
@@ -75,6 +82,62 @@ def report_findings_calls_around_a_review():
             [support.post_background_review(), support.post_report_findings(prompt_id=support.OTHER_PROMPT_ID)],
             findings_stop(message),
         ),
+    }
+
+
+def replies_with_the_heading_on_a_line_of_its_own():
+    """Replies in which some line is the heading and nothing else but trailing spaces, tabs or a carriage return."""
+    findings = NO_FINDINGS_MESSAGE
+    nothing_to_flag = "- Nothing to flag."
+    return {
+        "as the whole reply": HEADING,
+        "on the first line": HEADING + "\n" + nothing_to_flag,
+        "after a blank first line": "\n" + HEADING + "\n" + nothing_to_flag,
+        "in the middle of a longer reply": findings + "\n\n" + HEADING + "\n" + nothing_to_flag + "\n\nDone.",
+        "on the last line, with no newline after it": findings + "\n\n" + HEADING,
+        "after a sentence that mentions it": CAPTURED_MENTION + "\n\n" + HEADING + "\n" + nothing_to_flag,
+        "followed by trailing spaces": findings + "\n\n" + HEADING + "   \n" + nothing_to_flag,
+        "followed by trailing tabs": findings + "\n\n" + HEADING + "\t\t\n" + nothing_to_flag,
+        "followed by spaces and tabs mixed": findings + "\n\n" + HEADING + " \t \t",
+        "followed by a carriage return": findings + "\n\n" + HEADING + "\r",
+        "in text with CRLF line endings": findings + "\r\n\r\n" + HEADING + "\r\n" + nothing_to_flag + "\r\n",
+    }
+
+
+def replies_without_the_heading_on_a_line_of_its_own():
+    """Replies that carry the heading text, or a near miss of it, and have no line that is the heading."""
+    findings = NO_FINDINGS_MESSAGE
+    return {
+        "a sentence that mentions it": "I left out the " + HEADING + " section, as you asked.",
+        "a sentence between other lines": findings + "\n\n" + CAPTURED_MENTION + "\n\nDone.",
+        "inline code on a line of its own": "`" + HEADING + "`",
+        "a blockquote": findings + "\n\n> " + HEADING + "\n> - Nothing to flag.",
+        "a blockquote with no space after the marker": ">" + HEADING,
+        "a dashed bullet": "- " + HEADING,
+        "a starred bullet": "* " + HEADING,
+        "a numbered item": "1. " + HEADING,
+        "words before it on the line": "See " + HEADING,
+        "words after it on the line": HEADING + " notes",
+        "a space before it": " " + HEADING,
+        "a deeper heading": "#" + HEADING,
+        "a shallower heading": HEADING[1:],
+        "no space after the hashes": HEADING.replace("## ", "##", 1),
+        "title case": HEADING.title().replace(" And ", " and "),
+        "lower case": HEADING.lower(),
+        "a no-break space after it": HEADING + " ",
+        "a carriage return inside the line before it": "x\r" + HEADING,
+        "a carriage return inside the line after it": HEADING + "\rnotes",
+    }
+
+
+def stops_without_reply_text():
+    """Stop events whose `last_assistant_message` is empty, absent or null, each under its name."""
+    missing = support.stop_event("")
+    del missing["last_assistant_message"]
+    return {
+        "an empty message": support.stop_event(""),
+        "a missing last_assistant_message": missing,
+        "a None value": support.stop_event(None),
     }
 
 
@@ -321,6 +384,58 @@ class DecideBackgroundReviewTest(support.GateTestCase):
 
         # Then
         self.assert_decision(decision, "block")
+
+
+class DecideHeadingLineTest(support.GateTestCase):
+    def test_given_a_reply_that_mentions_the_heading_in_inline_code_when_a_review_ran_then_it_is_blocked(self):
+        # Given the final message that closed a real review without the section
+        review = support.post_skill("code-review")
+        event = support.stop_event(CAPTURED_MENTION)
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assert_decision(decision, "block")
+        self.assertIn(HEADING, decision.reason)
+
+    def test_given_a_reply_with_the_heading_on_a_line_of_its_own_when_a_review_ran_then_it_is_not_blocked(self):
+        # Given each reply in which one line is the heading
+        review = support.post_skill("code-review")
+        for name, reply in replies_with_the_heading_on_a_line_of_its_own().items():
+            with self.subTest(heading=name):
+                event = support.stop_event(reply)
+
+                # When
+                decision = self.decide_heading(event, after=[review])
+
+                # Then
+                self.assertIsNone(decision)
+
+    def test_given_a_reply_without_the_heading_on_a_line_of_its_own_when_a_review_ran_then_it_is_blocked(self):
+        # Given each reply that has the heading text or a near miss, and no line that is the heading
+        review = support.post_skill("code-review")
+        for name, reply in replies_without_the_heading_on_a_line_of_its_own().items():
+            with self.subTest(heading=name):
+                event = support.stop_event(reply)
+
+                # When
+                decision = self.decide_heading(event, after=[review])
+
+                # Then
+                self.assert_decision(decision, "block")
+                self.assertIn(HEADING, decision.reason)
+
+    def test_given_a_stop_without_reply_text_when_a_review_ran_then_it_is_blocked(self):
+        # Given a review and each way a Stop can carry no reply text
+        review = support.post_skill("code-review")
+        for name, event in stops_without_reply_text().items():
+            with self.subTest(reply=name):
+                # When
+                decision = self.decide_heading(event, after=[review])
+
+                # Then
+                self.assert_decision(decision, "block")
 
 
 class HandleReviewHeadingTest(support.GateTestCase):
@@ -675,6 +790,79 @@ class HandleBackgroundReviewTest(support.GateTestCase):
         # When and then: the hook neither returns a block nor swallows the error
         with self.assertRaises(OSError):
             self.handle_heading(event)
+
+
+class HandleHeadingLineTest(support.GateTestCase):
+    def open_a_review(self):
+        """Start from a ledger that holds one open review and nothing else, whatever an earlier case wrote."""
+        self.reset_ledger()
+        self.record(support.post_skill("code-review"))
+
+    def main_ledger(self):
+        return self.ledger_entries_on_disk("main")
+
+    def test_given_a_reply_that_mentions_the_heading_in_inline_code_when_the_turn_stops_then_it_blocks_and_closes(
+        self,
+    ):
+        # Given the final message that closed a real review without the section
+        self.open_a_review()
+        before = self.main_ledger()
+        event = support.stop_event(CAPTURED_MENTION)
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assert_stop_block_output(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_a_reply_with_the_heading_on_a_line_of_its_own_when_the_turn_stops_then_it_closes_the_review(
+        self,
+    ):
+        # Given each reply in which one line is the heading
+        for name, reply in replies_with_the_heading_on_a_line_of_its_own().items():
+            with self.subTest(heading=name):
+                self.open_a_review()
+                before = self.main_ledger()
+                event = support.stop_event(reply)
+
+                # When
+                output = self.handle_heading(event)
+
+                # Then
+                self.assertIsNone(output)
+                self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_a_reply_without_the_heading_on_a_line_of_its_own_when_the_turn_stops_then_it_blocks_and_closes(
+        self,
+    ):
+        # Given each reply that has the heading text or a near miss, and no line that is the heading
+        for name, reply in replies_without_the_heading_on_a_line_of_its_own().items():
+            with self.subTest(heading=name):
+                self.open_a_review()
+                before = self.main_ledger()
+                event = support.stop_event(reply)
+
+                # When
+                output = self.handle_heading(event)
+
+                # Then
+                self.assert_stop_block_output(output)
+                self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_a_stop_without_reply_text_when_the_turn_stops_then_it_blocks_and_closes(self):
+        # Given each way a Stop can carry no reply text
+        for name, event in stops_without_reply_text().items():
+            with self.subTest(reply=name):
+                self.open_a_review()
+                before = self.main_ledger()
+
+                # When
+                output = self.handle_heading(event)
+
+                # Then
+                self.assert_stop_block_output(output)
+                self.assertEqual(before + [UNREVIEW], self.main_ledger())
 
 
 if __name__ == "__main__":
