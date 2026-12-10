@@ -12,6 +12,8 @@ When the user asks for clarification, expresses confusion, or corrects an explan
 
 ### Document synchronization checkpoints
 
+While a `design-walkthrough` review is running, that skill's synchronization rules govern. The rest of this section applies to other design discussions.
+
 During a design discussion, answer the current question and keep provisional decisions and pending edits in the conversation or existing review log. An exploratory question alone establishes no requirements change. Follow the project's checkpoint procedure when one is provided.
 
 Otherwise, synchronize authorized changes when a coherent topic is settled, when the user explicitly requests an update, and before dependent design work, approval, implementation or handoff. At a handoff with open questions, apply settled changes and identify the remaining provisional decisions and pending edits. Run the applicable checks on the synchronized changes. A checkpoint grants no approval or implementation authorization.
