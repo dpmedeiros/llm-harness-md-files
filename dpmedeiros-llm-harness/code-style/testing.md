@@ -2,16 +2,9 @@
 
 ## Behavior-driven tests
 
-Use Given/When/Then style for every test, in every language.
+Name the scenario and the observable outcome. Make the starting condition, action and expected result clear through the test name and framework-native assertions. Add Given/When/Then sections when they clarify a longer test or the project requires them.
 
-- Name each test after its starting conditions, action, and observable outcome. Use
-  `given_<context>_when_<action>_then_<outcome>` for identifier-based test names and natural-language
-  equivalents for test descriptions. Name behavior rather than implementation phases.
-- Separate the body into explicit Given, When, and Then sections with blank lines and comments,
-  or the test framework's equivalent constructs. Given prepares the state; When performs the action;
-  Then asserts its observable result. Keep the action out of the assertions.
-- Cover one behavior per scenario. Split unrelated scenarios into separate tests. Table-driven
-  scenarios may vary inputs for the same behavior, with a clear Given/When/Then flow for each case.
+Cover one behavior per scenario. A table can exercise several inputs for the same behavior. Derive expected results from the requirement. In test-first work, the independent test writer records the expected failure against the starting candidate before the implementer changes production code.
 
 ## Unit tests for new scripts
 

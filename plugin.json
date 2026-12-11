@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "harness-gate",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "description": "Shared code review and Java dependency inspection skills with hooks for supported harness rules.",
   "author": {
     "name": "Daniel Medeiros"
