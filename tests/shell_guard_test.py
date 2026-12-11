@@ -1,5 +1,7 @@
 """Tests for `shell_guard`: the javap rule, the git commit rule and `handle_shell_guard`, which needs no ledger."""
 import os
+from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -11,7 +13,7 @@ if TESTS_DIR not in sys.path:
 
 import gate_test_support as support  # noqa: E402
 
-ADDED_SCRIPT = ("A", "src/app.py")
+ADDED_SCRIPT = ("A", "scripts/app.py")
 MODIFIED_NOTES = ("M", "docs/notes.md")
 JAVA_FILE = "/work/project/src/Service.java"
 
@@ -74,17 +76,12 @@ NOT_COMMIT_COMMANDS = (
     "grep commit notes.txt",
 )
 
-STAGED_TEST_FILES = (
-    ("A", "tests/app_check.py"),
-    ("A", "test/app_check.py"),
-    ("M", "tests/app_check.py"),
-    ("A", "src/test_app.py"),
-    ("A", "src/app_test.py"),
-    ("A", "src/app.test.js"),
-    ("A", "src/app.spec.ts"),
-    ("A", "src/AppTest.java"),
-    ("A", "src/AppTests.java"),
-    ("M", "src/AppTest.java"),
+MATCHING_TEST_FILES = (
+    ("A", "tests/test_app.py"),
+    ("M", "tests/test_app.py"),
+    ("A", "test/app_test.py"),
+    ("A", "scripts/test_app.py"),
+    ("A", "scripts/app_test.py"),
 )
 
 STAGED_ADDED_TEST_FILES_ONLY = (
@@ -107,9 +104,9 @@ NON_CODE_ADDITIONS = (
 )
 
 TEST_LOOKALIKE_SCRIPTS = (
-    ("A", "src/testament.py"),
-    ("A", "src/protests/run.sh"),
-    ("A", "src/tester/run.sh"),
+    ("A", "scripts/testament.py"),
+    ("A", "scripts/protests/run.sh"),
+    ("A", "scripts/tester/run.sh"),
 )
 
 
@@ -163,14 +160,38 @@ class GitCommitRuleTest(support.GateTestCase):
                 # Then
                 self.assert_decision(decision, "ask")
 
-    def test_given_a_staged_new_script_and_a_staged_test_file_when_committing_then_there_is_no_opinion(self):
-        for test_file in STAGED_TEST_FILES:
+    def test_given_a_staged_new_script_and_a_matching_staged_test_when_committing_then_there_is_no_opinion(self):
+        for test_file in MATCHING_TEST_FILES:
             with self.subTest(test_file=test_file):
                 # Given
                 event = support.pre_bash('git commit -m "msg"')
 
                 # When
                 decision = self.decide_shell(event, staged=[ADDED_SCRIPT, test_file])
+
+                # Then
+                self.assertIsNone(decision)
+
+    def test_given_uncovered_scripts_when_another_script_has_a_matching_test_then_it_still_asks(self):
+        # Given
+        event = support.pre_bash("git commit")
+        staged = [ADDED_SCRIPT, ("A", "scripts/summarize.py"), ("A", "tests/test_app.py")]
+
+        # When
+        decision = self.decide_shell(event, staged=staged)
+
+        # Then
+        self.assert_decision(decision, "ask")
+        self.assertIn("scripts/summarize.py", decision.reason)
+
+    def test_given_a_staged_library_or_unclassified_file_when_committing_then_there_is_no_opinion(self):
+        for path in ("src/ids.rs", "src/calculations.py", "docs/run", "scripts/README.md"):
+            with self.subTest(path=path):
+                # Given
+                event = support.pre_bash("git commit")
+
+                # When
+                decision = self.decide_shell(event, staged=[("A", path)])
 
                 # Then
                 self.assertIsNone(decision)
@@ -192,7 +213,7 @@ class GitCommitRuleTest(support.GateTestCase):
         event = support.pre_bash('git commit -m "msg"')
 
         # When
-        decision = self.decide_shell(event, staged=[("M", "src/app.py")])
+        decision = self.decide_shell(event, staged=[("M", "scripts/app.py")])
 
         # Then
         self.assertIsNone(decision)
@@ -263,6 +284,28 @@ class GitCommitRuleTest(support.GateTestCase):
 
         # Then
         self.assert_decision(decision, "ask")
+
+
+class StagedExecutableTest(support.ScriptTestCase):
+    def test_given_a_staged_executable_script_when_its_worktree_copy_is_gone_then_the_commit_hook_asks(self):
+        # Given a new extensionless executable script in the index alone.
+        subprocess.run(["git", "init", "-q", self.workdir], check=True)
+        script = Path(self.workdir) / "refresh"
+        script.write_text("#!/bin/sh\necho refreshed\n", encoding="utf-8")
+        script.chmod(0o755)
+        subprocess.run(["git", "add", "--", script.name], cwd=self.workdir, check=True)
+        script.unlink()
+        event = support.pre_bash("git commit")
+        event["cwd"] = self.workdir
+
+        # When
+        result = self.run_script_on("shell_guard.py", event)
+
+        # Then
+        self.assertTrue(result.stdout.strip(), "the commit hook did not flag the staged executable script")
+        output = self.output_of(result)
+        self.assert_pre_tool_use_output(output, "ask")
+        self.assertIn(script.name, output["hookSpecificOutput"]["permissionDecisionReason"])
 
 
 class LineContinuationTest(support.GateTestCase):

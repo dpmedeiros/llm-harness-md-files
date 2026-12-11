@@ -17,7 +17,7 @@ import gate_test_support as support  # noqa: E402
 
 NOTES_FILE = "/work/project/docs/notes.md"
 JAVA_FILE = "/work/project/src/Service.java"
-CODE_GUIDES = ("CODE_STYLE.md", "CLEAN_ARCHITECTURE.md")
+CODE_GUIDES = ("CODE_STYLE.md",)
 PARALLEL_READS = 40
 
 
@@ -166,8 +166,9 @@ class EffectiveEntriesTest(support.GateTestCase):
 
     def test_given_guides_read_by_the_main_thread_and_the_fork_when_the_fork_edits_then_both_count(self):
         # Given
+        self.add_docs_file("code-style/java.md")
         self.record(*self.docs_reads("CODE_STYLE.md"))
-        self.record(*self.docs_reads("CLEAN_ARCHITECTURE.md", actor=support.FORK))
+        self.record(*self.docs_reads("code-style/java.md", actor=support.FORK))
         event = support.pre_edit(JAVA_FILE, actor=support.FORK)
 
         # When

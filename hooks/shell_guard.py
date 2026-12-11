@@ -2,11 +2,11 @@
 """Shell guard: a PreToolUse hook for Bash calls (rules 7 and 8).
 
 - Rule 7: a segment whose command word is `javap` is denied. Read the library's sources jar instead.
-- Rule 8: a `git commit` whose staged files include a newly added script and no test file asks for confirmation.
+- Rule 8: a `git commit` adding a script without a matching staged test asks for confirmation.
 
 Every gate is a proxy: it proves a command matched, not that the command was understood. The checks are discipline
 aids, not security controls, so any internal error allows the call and prints a visible warning. The guard keeps no
-ledger and needs no guides directory. The one side effect is the `git diff --cached` lookup in `staged_files`.
+ledger and needs no guides directory. Git lookups in `staged_files` inspect the index.
 
 Known gaps, not handled: `bash -c "javap X"`, `$(javap X)` and edits made through Bash.
 """
@@ -14,11 +14,12 @@ import functools
 import os
 import subprocess
 import sys
+from typing import NamedTuple
 
 # Python leaves this script's directory off sys.path under PYTHONSAFEPATH=1 or -P, and the shared modules live in it.
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
-from gate_rules import is_code_file  # noqa: E402
+from gate_rules import extension_of, is_code_file  # noqa: E402
 from hook_io import ASK, DENY, Decision, pre_tool_use_output, run_hook  # noqa: E402
 from shell_commands import bash_segments  # noqa: E402
 
@@ -32,13 +33,23 @@ STAGED_TEST_STATUSES = frozenset(["A", "M"])
 TEST_DIRECTORIES = frozenset(["test", "tests"])
 TEST_NAME_PREFIX = "test_"
 TEST_STEM_SUFFIXES = ("_test", ".test", ".spec", "Test", "Tests")
+SHELL_EXTENSIONS = frozenset(".sh .bash .zsh .ksh .fish .ps1 .cmd .bat".split())
+SCRIPT_DIRECTORIES = frozenset(["script", "scripts", "bin", "hooks", "tools"])
+INTERPRETED_EXTENSIONS = frozenset(".py .rb .js .mjs .cjs .ts .pl .php .lua .awk .r .groovy .kts".split())
+TEST_EXTENSIONS = SHELL_EXTENSIONS | INTERPRETED_EXTENSIONS | {".bats"}
+
+
+class StagedFile(NamedTuple):
+    status: str
+    path: str
+    executable_script: bool = False
 
 JAVAP_REASON = (
     "javap is not allowed. Download the sources jar for the library (mvn dependency:get "
     "-Dartifact=<groupId>:<artifactId>:<version>:jar:sources), unzip it from the local repository and read the "
     ".java files instead."
 )
-COMMIT_REASON = "This commit adds a new script but stages no test file. Confirm the missing test is intended."
+COMMIT_REASON = "This commit stages no test file matching the following new scripts. Confirm the missing tests: "
 
 
 def git_subcommand(segment):
@@ -61,20 +72,61 @@ def is_test_name(name):
 def is_test_file(path):
     directory, name = os.path.split(path)
     in_test_directory = any(part in TEST_DIRECTORIES for part in directory.split("/"))
-    return in_test_directory or is_test_name(name)
+    return in_test_directory or is_test_name(name) or extension_of(name) == ".bats"
 
 
-def is_script(path):
-    return is_code_file(path) and not is_test_file(path)
+def is_script(entry):
+    extension = extension_of(entry.path)
+    directory = os.path.dirname(entry.path).split("/")
+    in_script_directory = not SCRIPT_DIRECTORIES.isdisjoint(directory)
+    return entry.executable_script or extension in SHELL_EXTENSIONS or (
+        in_script_directory and extension in INTERPRETED_EXTENSIONS
+    )
+
+
+def tested_stem(path):
+    """Return the script stem identified by a conventional test file, or None."""
+    if not (is_code_file(path) or extension_of(path) in TEST_EXTENSIONS):
+        return None
+    stem = os.path.splitext(os.path.basename(path))[0]
+    if stem.startswith(TEST_NAME_PREFIX):
+        return stem[len(TEST_NAME_PREFIX):]
+    for suffix in TEST_STEM_SUFFIXES:
+        if stem.endswith(suffix):
+            return stem[:-len(suffix)]
+    if os.path.basename(os.path.dirname(path)) in TEST_DIRECTORIES or extension_of(path) == ".bats":
+        return stem
+    return None
+
+
+def matching_script(test_path, scripts):
+    """Prefer the closest directory when two added scripts share a name. An ambiguous test covers neither."""
+    subject = tested_stem(test_path)
+    if not subject:
+        return None
+    candidates = [path for path in scripts if os.path.splitext(os.path.basename(path))[0] == subject]
+    if not candidates:
+        return None
+    by_directory = sorted((len(os.path.commonpath((test_path, path))), path) for path in candidates)
+    if len(by_directory) > 1 and by_directory[-1][0] == by_directory[-2][0]:
+        return None
+    return by_directory[-1][1]
 
 
 def decide_commit(staged):
-    """Rule 8: a staged new script with no staged test file asks for confirmation."""
-    added_scripts = [path for status, path in staged if status == ADDED_STATUS and is_script(path)]
-    has_staged_test = any(status in STAGED_TEST_STATUSES and is_test_file(path) for status, path in staged)
-    if not added_scripts or has_staged_test:
+    """Rule 8: ask about each newly added script that lacks a matching staged test."""
+    entries = [StagedFile(*row) for row in staged]
+    scripts = [
+        entry.path for entry in entries if entry.status == ADDED_STATUS and not is_test_file(entry.path)
+        and is_script(entry)
+    ]
+    if not scripts:
         return None
-    return Decision(ASK, COMMIT_REASON + " New scripts: " + ", ".join(added_scripts))
+    covered = {matching_script(entry.path, scripts) for entry in entries if entry.status in STAGED_TEST_STATUSES}
+    uncovered = [path for path in scripts if path not in covered]
+    if not uncovered:
+        return None
+    return Decision(ASK, COMMIT_REASON + ", ".join(uncovered))
 
 
 def decide_javap(segments):
@@ -95,24 +147,41 @@ def decide_shell_guard(event, staged_lookup):
     return None
 
 
-def parse_name_status(output):
-    """(status, path) tuples from `git diff --cached --name-status`. A rename `R100 old new` is ("R", "new")."""
-    rows = [line.split("\t") for line in output.splitlines()]
-    return [(row[0][:1], row[-1]) for row in rows if len(row) >= 2]
+def staged_shebang(cwd, path):
+    """Check the first line in the index, including when the working copy has changed or disappeared."""
+    result = subprocess.run(
+        ["git", "grep", "--cached", "--no-color", "-I", "-h", "-n", "-m1", "^#!", "--", ":(top,literal)" + path],
+        cwd=cwd, capture_output=True, timeout=GIT_TIMEOUT_SECONDS,
+    )
+    return result.returncode == 0 and result.stdout.startswith(b"1:#!")
+
+
+def parse_staged_files(output, cwd):
+    """With --diff-filter=AM, each raw header has exactly one NUL-delimited path."""
+    fields = iter(output.split(b"\0")[:-1])
+    entries = []
+    for header, raw_path in zip(fields, fields):
+        _, mode, _, _, status = header.split()
+        if mode not in (b"100644", b"100755"):
+            continue
+        path = os.fsdecode(raw_path)
+        executable_script = status == b"A" and mode == b"100755" and staged_shebang(cwd, path)
+        entries.append(StagedFile(status.decode("ascii"), path, executable_script))
+    return entries
 
 
 def staged_files(cwd):
-    """The staged (status, path) tuples for the repository at `cwd`, or [] when git cannot say."""
-    command = ["git", "diff", "--cached", "--name-status"]
+    """Return added and modified index entries, or [] when git cannot say."""
+    command = ["git", "diff", "--cached", "--raw", "--diff-filter=AM", "-z"]
     try:
         result = subprocess.run(
-            command, cwd=cwd, capture_output=True, text=True, errors="replace", timeout=GIT_TIMEOUT_SECONDS
+            command, cwd=cwd, capture_output=True, timeout=GIT_TIMEOUT_SECONDS
         )
+        if result.returncode != 0:
+            return []
+        return parse_staged_files(result.stdout, cwd)
     except (OSError, subprocess.SubprocessError):
         return []
-    if result.returncode != 0:
-        return []
-    return parse_name_status(result.stdout)
 
 
 def handle_shell_guard(event, staged_lookup):

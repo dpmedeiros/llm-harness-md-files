@@ -14,7 +14,7 @@ import gate_test_support as support  # noqa: E402
 JAVA_FILE = "/work/project/src/Service.java"
 NOTES_FILE = "/work/project/docs/notes.md"
 
-ENTRY_SCRIPTS = ("record.py", "read_gate.py", "shell_guard.py", "review_heading.py")
+ENTRY_SCRIPTS = ("record.py", "read_gate.py", "shell_guard.py")
 UNUSABLE_STDIN = ("{not json", "", "[1, 2]")
 
 
@@ -36,10 +36,6 @@ class MalformedStdinTest(support.ScriptTestCase):
 
     def test_given_unusable_stdin_when_shell_guard_runs_then_it_exits_zero_with_a_system_message_and_allows(self):
         self.assert_fails_open_on_unusable_stdin("shell_guard.py")
-
-    def test_given_unusable_stdin_when_review_heading_runs_then_it_exits_zero_with_a_system_message_and_allows(self):
-        self.assert_fails_open_on_unusable_stdin("review_heading.py")
-
 
 class ImportTest(unittest.TestCase):
     def import_script(self, script_name):
@@ -117,9 +113,9 @@ class ScriptOutputTest(support.ScriptTestCase):
         self.assert_silent(result)
         self.assertEqual([{"kind": "read", "path": NOTES_FILE}], self.logged_entries("main"))
 
-    def test_given_a_report_findings_event_on_stdin_when_record_runs_then_it_prints_nothing_and_creates_no_ledger(self):
+    def test_given_a_grep_event_on_stdin_when_record_runs_then_it_prints_nothing_and_creates_no_ledger(self):
         # Given
-        event = support.post_report_findings()
+        event = support.post_other_tool("Grep")
 
         # When
         result = self.run_script_on("record.py", event)
@@ -127,16 +123,6 @@ class ScriptOutputTest(support.ScriptTestCase):
         # Then
         self.assert_silent(result)
         self.assertFalse(os.path.exists(os.path.join(self.workdir, "llm-harness-gate")))
-
-    def test_given_a_stop_event_with_no_ledger_when_review_heading_runs_then_it_prints_nothing(self):
-        # Given
-        event = support.stop_event("Done.")
-
-        # When
-        result = self.run_script_on("review_heading.py", event)
-
-        # Then
-        self.assert_silent(result)
 
     def test_given_a_javap_command_on_stdin_when_shell_guard_runs_then_it_creates_no_ledger(self):
         # Given
@@ -199,16 +185,6 @@ class SafePathTest(support.ScriptTestCase):
         # Then
         self.assert_denied_by(result, "sources jar")
 
-    def test_given_no_script_directory_on_the_path_when_review_heading_gets_a_stop_then_it_prints_nothing(self):
-        # Given
-        event = support.stop_event("Done.")
-
-        # When
-        result = self.run_event_without_script_directory("review_heading.py", event)
-
-        # Then
-        self.assert_silent(result)
-
     def assert_fails_open_without_script_directory(self, script_name):
         for stdin_text in UNUSABLE_STDIN:
             with self.subTest(script=script_name, stdin_text=stdin_text):
@@ -226,10 +202,6 @@ class SafePathTest(support.ScriptTestCase):
 
     def test_given_no_script_directory_on_the_path_when_shell_guard_gets_unusable_stdin_then_it_fails_open(self):
         self.assert_fails_open_without_script_directory("shell_guard.py")
-
-    def test_given_no_script_directory_on_the_path_when_review_heading_gets_unusable_stdin_then_it_fails_open(self):
-        self.assert_fails_open_without_script_directory("review_heading.py")
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -17,4 +17,4 @@ For a GitHub pull request or GitLab merge request, verify the source and target 
 
 Identify the relevant lines, the condition that exposes the issue, the impact, and the requirement or existing behavior affected. For a proposed design change, apply independent architectural judgment and use the architectural-reduction-review skill where it applies.
 
-When another skill produces the review, apply both shared guides to the same diff and include the result under `## Clean code and architecture`. When the reviewer already received both guides as standards, reuse its findings and avoid a second pass.
+For a human-facing report, group applicable findings under `## Clean code and architecture` when the requested format permits it. Preserve the original reviewer’s attribution. For an independent verdict, use the runner’s output contract and verify that the reviewer received the relevant standards. A coordinator’s later inspection is separate evidence.

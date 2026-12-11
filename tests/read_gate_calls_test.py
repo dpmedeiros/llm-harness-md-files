@@ -13,7 +13,10 @@ CODE_GUIDES = ("CODE_STYLE.md", "CLEAN_ARCHITECTURE.md")
 REVIEW_GUIDES = ("CLEAN_CODE.md", "CLEAN_ARCHITECTURE.md")
 IMPLEMENTATION_PROCEDURE = "references/implementation.md"
 
-CODING_CAPABLE_TYPES = (None, "general-purpose", "claude", "fork", "custom-implementer")
+CODING_CAPABLE_TYPES = (
+    None, "general-purpose", "claude", "fork", "custom-implementer",
+    "independent-implementation:implementer", "unrelated:administrative-agent", "administrative-agent",
+)
 READ_ONLY_TYPES = ("Explore", "Plan", "claude-code-guide", "statusline-setup", "web-fetch")
 
 REVIEW_SKILLS = (
@@ -47,6 +50,17 @@ class AgentDispatchGateTest(support.GateTestCase):
 
                 # Then
                 self.assert_denied_naming(decision, self.docs_path(IMPLEMENTATION_PROCEDURE))
+
+    def test_given_the_agile_administrative_agent_when_dispatched_to_update_the_tracker_then_it_is_allowed(self):
+        # Given
+        event = support.pre_agent("agile-workflow:administrative-agent")
+        event["tool_input"]["prompt"] = "Update the tracker to reflect the approved story status."
+
+        # When
+        decision = self.decide_read(event)
+
+        # Then
+        self.assertIsNone(decision)
 
     def test_given_read_only_agent_types_when_dispatched_unread_then_there_is_no_opinion(self):
         # Given each read-only type
@@ -144,8 +158,8 @@ class ReviewSkillGateTest(support.GateTestCase):
                 # Then
                 self.assertIsNone(decision)
 
-    def test_given_the_exempt_review_skill_when_called_unread_then_it_is_still_denied_before_the_stop_rule(self):
-        # Given: the mattpocock-skills exemption applies to the stop rule only
+    def test_given_a_namespaced_review_skill_when_called_unread_then_it_requires_both_review_guides(self):
+        # Given
         event = support.pre_skill("mattpocock-skills:code-review")
 
         # When
@@ -156,65 +170,16 @@ class ReviewSkillGateTest(support.GateTestCase):
 
 
 class ExitPlanModeGateTest(support.GateTestCase):
-    def test_given_no_reduction_review_when_exiting_plan_mode_then_it_is_denied(self):
+    def test_given_a_tracker_plan_when_exiting_plan_mode_without_a_design_review_then_there_is_no_opinion(self):
         # Given
         event = support.pre_exit_plan_mode()
+        event["tool_input"]["plan"] = "Read the project tracker and summarize overdue stories."
 
         # When
         decision = self.decide_read(event)
 
         # Then
-        self.assert_decision(decision, "deny")
-
-    def test_given_the_reduction_skill_was_called_when_exiting_plan_mode_then_it_is_allowed(self):
-        # Given each way the skill name can appear
-        for skill in ("architectural-reduction-review", "engineering-writing:architectural-reduction-review"):
-            with self.subTest(skill=skill):
-                skill_call = support.post_skill(skill)
-                event = support.pre_exit_plan_mode()
-
-                # When
-                decision = self.decide_read(event, after=[skill_call])
-
-                # Then
-                self.assertIsNone(decision)
-
-    def test_given_the_reduction_skill_was_typed_as_a_slash_command_when_exiting_plan_mode_then_it_is_allowed(self):
-        # Given
-        typed_command = support.slash_command("engineering-writing:architectural-reduction-review")
-        event = support.pre_exit_plan_mode()
-
-        # When
-        decision = self.decide_read(event, after=[typed_command])
-
-        # Then
         self.assertIsNone(decision)
-
-    def test_given_the_reduction_skill_file_was_read_when_exiting_plan_mode_then_it_is_allowed(self):
-        # Given
-        read = support.post_read("/home/user/.claude/skills/architectural-reduction-review/SKILL.md")
-        event = support.pre_exit_plan_mode()
-
-        # When
-        decision = self.decide_read(event, after=[read])
-
-        # Then
-        self.assertIsNone(decision)
-
-    def test_given_other_skills_and_files_were_used_when_exiting_plan_mode_then_it_is_denied(self):
-        # Given
-        usage = [
-            support.post_skill("engineering:architecture"),
-            support.post_read("/home/user/.claude/skills/architectural-reduction-review/README.md"),
-            support.post_read("/home/user/.claude/skills/other-review/SKILL.md"),
-        ]
-        event = support.pre_exit_plan_mode()
-
-        # When
-        decision = self.decide_read(event, after=usage)
-
-        # Then
-        self.assert_decision(decision, "deny")
 
 
 class UnrelatedToolTest(support.GateTestCase):

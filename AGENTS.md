@@ -1,4 +1,4 @@
-Avoid sycophancy as part of chains of thought and responses. Give the hard, honest truth.
+Identify disagreements and explain the evidence for them.
 
 Paths in this file are relative to the directory containing it.
 
@@ -15,7 +15,7 @@ When creating or editing a skill, use the `/skill-creator` skill (if running Cla
 Before changing a plugin or its bundled files, read [Plugin versions](dpmedeiros-llm-harness/SKILL_AUTHORING.md#plugin-versions) and follow the plugin's release instructions.
 
 ## Writing code
-Before writing or editing code in a given language, read [CODE_STYLE.md](dpmedeiros-llm-harness/CODE_STYLE.md) and [CLEAN_ARCHITECTURE.md](dpmedeiros-llm-harness/CLEAN_ARCHITECTURE.md). Don't read them unless you're actually writing or editing code.
+For code edits, read the [code style guide](dpmedeiros-llm-harness/CODE_STYLE.md) and its applicable language guidance. Preserve ownership, dependency direction, portability and testability. Introduce an abstraction when a real dependency or required variation justifies it. For changes to component responsibilities or interfaces, apply the [architecture standard](dpmedeiros-llm-harness/CLEAN_ARCHITECTURE.md).
 
 ## Writing prose
 
@@ -26,10 +26,10 @@ Use the engineering-writing skill for all writing, including every reply in the 
 When the user asks for clarification, expresses confusion, corrects an explanation or design, or requests a handoff outside a walkthrough, read the [clarification and synchronization procedure](dpmedeiros-llm-harness/references/clarification.md).
 
 ## Design reviews
-Exercise independent architectural judgment when reviewing a design or when the user supplies one. Evaluate it against the problem, constraints, and existing system. State your assessment and recommended approach, including where you disagree and why.
+At the design review transition, apply the project’s required critique and architectural reduction criteria before seeking approval. Exercise independent architectural judgment when the user supplies a design. Evaluate it against the problem, constraints, and existing system. State your assessment and recommended approach, including where you disagree and why.
 
 ## Code review standards
 
 For every code review, apply the standards in `harness-gate:code-review`, including when another skill conducts the review.
 
-When a review's findings arrive, including a background review's, invoke the `engineering-writing:engineering-writing` skill before writing the report. Follow its code review report layout.
+For a human-facing review report, use Engineering Writing’s report layout and attribute findings to their reviewer. The independent runner supplies its required verdict to the consumer.
