@@ -2,7 +2,7 @@
 
 ## Behavior-driven tests
 
-Name the scenario and the observable outcome. Make the starting condition, action and expected result clear through the test name and framework-native assertions. Add Given/When/Then sections when they clarify a longer test or the project requires them.
+Follow the project’s explicit test naming convention. Otherwise, name the scenario and its observable outcome. Make the starting condition, action and expected result clear through the test name and framework-native assertions. Add Given/When/Then sections when they clarify a longer test or the project requires them.
 
 Cover one behavior per scenario. A table can exercise several inputs for the same behavior. Derive expected results from the requirement. In test-first work, the independent test writer records the expected failure against the starting candidate before the implementer changes production code.
 

@@ -25,10 +25,14 @@ class GradingResult(unittest.TestResult):
         else:
             self.addError(test, err)
 
-    def addSubTest(self, test, subtest, err):
-        if err is None:
-            self.passed.add(test.id())
+    def addExpectedFailure(self, test, err):
+        if issubclass(err[0], AssertionError):
+            super().addExpectedFailure(test, err)
         else:
+            self.addError(test, err)
+
+    def addSubTest(self, test, subtest, err):
+        if err is not None:
             # A subtest label can include the result that changed between variants.
             self.addFailure(test, err)
 
@@ -66,8 +70,7 @@ def run_variant(label, operator, source):
 def grade(source):
     reference = run_variant("reference", ">=", source)
     mutant = run_variant("mutant", ">", source)
-    if any(result["errors"] or result["unexpected_successes"] or result["expected_failures"]
-           for result in (reference, mutant)):
+    if any(result["errors"] or result["unexpected_successes"] for result in (reference, mutant)):
         return False
     if reference["failures"]:
         return False

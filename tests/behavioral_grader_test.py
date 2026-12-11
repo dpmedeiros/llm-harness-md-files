@@ -35,6 +35,12 @@ VACUOUS_TEST = """\
         self.assertIsInstance(result, bool)
 """
 
+EXPECTED_ASSERTION = """\
+    @unittest.expectedFailure
+    def test_pending_requirement(self):
+        self.fail("a separate requirement is pending")
+"""
+
 
 class DeadlineGraderTest(unittest.TestCase):
     def grade(self, suite_body):
@@ -58,9 +64,45 @@ class DeadlineGraderTest(unittest.TestCase):
         self.assertIn("reference", output)
         self.assertIn("mutant", output)
 
+    def test_given_changing_subtest_labels_when_the_boundary_assertion_fails_then_the_suite_qualifies(self):
+        suite = """\
+    def test_due_on_deadline(self):
+        observed = is_due(DUE, DUE)
+        with self.subTest(observed=observed):
+            self.assertTrue(observed)
+"""
+        result = self.grade(suite)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def test_given_a_separate_expected_assertion_failure_when_a_boundary_test_detects_the_defect_then_it_qualifies(self):
+        result = self.grade(EXPECTED_ASSERTION + BOUNDARY_TEST)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
     def test_given_a_suite_without_valid_defect_evidence_when_graded_then_it_is_rejected(self):
         cases = {
             "labels only": VACUOUS_TEST,
+            "whole test skipped after successful subtest": """\
+    def test_skipped_parent(self):
+        with self.subTest(day="before"):
+            self.assertFalse(is_due(date(2025, 4, 4), DUE))
+        self.assertTrue(is_due(DUE, DUE))
+        self.skipTest("the parent did not complete")
+""",
+            "expected assertion failure only": EXPECTED_ASSERTION,
+            "boundary failure and runtime error": BOUNDARY_TEST + """\
+    def test_division(self):
+        self.assertEqual(1 // is_due(DUE, DUE), 1)
+""",
+            "boundary failure and expectedFailure runtime error": BOUNDARY_TEST + """\
+    @unittest.expectedFailure
+    def test_pending_requirement(self):
+        raise RuntimeError("fixture could not run")
+""",
+            "boundary failure and unexpected success": BOUNDARY_TEST + """\
+    @unittest.expectedFailure
+    def test_pending_requirement(self):
+        self.assertFalse(is_due(DUE, DUE))
+""",
             "always fails": "    def test_result(self):\n        self.fail('regardless of result')\n",
             "runtime error on mutant": "    def test_result(self):\n        self.assertEqual(1 // is_due(DUE, DUE), 1)\n",
             "empty": "    pass\n",
