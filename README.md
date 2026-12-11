@@ -57,6 +57,7 @@ claude plugin update harness-gate@agent-plugin-marketplace
 Read checks record access to a guide. The independent reviewer and its consumer own the findings and verdict. Human-facing reports follow the writing skill and retain the original reviewer’s attribution. The hook fails open: an internal error allows the call and prints a warning. Known gaps:
 
 - Edits made through Bash.
+- Typing `/code-review` in Claude Code starts a review without the `Skill` tool event. The reviewer must apply both review standards at that entry point.
 - `javap` hidden inside `bash -c` or `$(...)`, or placed after options such as `sudo -u root`.
 - The new-script check, when `git add` runs in the same command as `git commit` or the commit runs in another directory.
 

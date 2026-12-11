@@ -12,6 +12,7 @@ Known gaps, not handled: `bash -c "javap X"`, `$(javap X)` and edits made throug
 """
 import functools
 import os
+from pathlib import PurePosixPath
 import subprocess
 import sys
 from typing import NamedTuple
@@ -94,9 +95,18 @@ def tested_stem(path):
     for suffix in TEST_STEM_SUFFIXES:
         if stem.endswith(suffix):
             return stem[:-len(suffix)]
-    if os.path.basename(os.path.dirname(path)) in TEST_DIRECTORIES or extension_of(path) == ".bats":
+    if is_test_file(path):
         return stem
     return None
+
+
+def association_directories(path, conventional_directories):
+    """Look for companions beside the file or beside its nearest conventional directory."""
+    parents = PurePosixPath(path).parents
+    for directory in parents:
+        if directory.name in conventional_directories:
+            return {parents[0], directory.parent}
+    return {parents[0]}
 
 
 def matching_script(test_path, scripts):
@@ -104,7 +114,11 @@ def matching_script(test_path, scripts):
     subject = tested_stem(test_path)
     if not subject:
         return None
-    candidates = [path for path in scripts if os.path.splitext(os.path.basename(path))[0] == subject]
+    test_directories = association_directories(test_path, TEST_DIRECTORIES)
+    candidates = [
+        path for path in scripts if os.path.splitext(os.path.basename(path))[0] == subject
+        and not test_directories.isdisjoint(association_directories(path, SCRIPT_DIRECTORIES))
+    ]
     if not candidates:
         return None
     by_directory = sorted((len(os.path.commonpath((test_path, path))), path) for path in candidates)
@@ -153,10 +167,23 @@ def staged_shebang(cwd, path):
         ["git", "grep", "--cached", "--no-color", "-I", "-h", "-n", "-m1", "^#!", "--", ":(top,literal)" + path],
         cwd=cwd, capture_output=True, timeout=GIT_TIMEOUT_SECONDS,
     )
-    return result.returncode == 0 and result.stdout.startswith(b"1:#!")
+    if result.returncode == 1:  # git grep found no matching line
+        return False
+    result.check_returncode()
+    return result.stdout.startswith(b"1:#!")
 
 
-def parse_staged_files(output, cwd):
+def classify_staged_file(cwd, entry, mode, failed_probes):
+    if entry.status != ADDED_STATUS or mode != b"100755" or is_script(entry) or is_test_file(entry.path):
+        return entry
+    try:
+        return entry._replace(executable_script=staged_shebang(cwd, entry.path))
+    except (OSError, subprocess.SubprocessError):
+        failed_probes.append(entry.path)
+        return entry
+
+
+def parse_staged_files(output, cwd, failed_probes):
     """With --diff-filter=AM, each raw header has exactly one NUL-delimited path."""
     fields = iter(output.split(b"\0")[:-1])
     entries = []
@@ -164,13 +191,12 @@ def parse_staged_files(output, cwd):
         _, mode, _, _, status = header.split()
         if mode not in (b"100644", b"100755"):
             continue
-        path = os.fsdecode(raw_path)
-        executable_script = status == b"A" and mode == b"100755" and staged_shebang(cwd, path)
-        entries.append(StagedFile(status.decode("ascii"), path, executable_script))
+        entry = StagedFile(status.decode("ascii"), os.fsdecode(raw_path))
+        entries.append(classify_staged_file(cwd, entry, mode, failed_probes))
     return entries
 
 
-def staged_files(cwd):
+def staged_files(cwd, failed_probes):
     """Return added and modified index entries, or [] when git cannot say."""
     command = ["git", "diff", "--cached", "--raw", "--diff-filter=AM", "-z"]
     try:
@@ -179,7 +205,7 @@ def staged_files(cwd):
         )
         if result.returncode != 0:
             return []
-        return parse_staged_files(result.stdout, cwd)
+        return parse_staged_files(result.stdout, cwd, failed_probes)
     except (OSError, subprocess.SubprocessError):
         return []
 
@@ -191,7 +217,13 @@ def handle_shell_guard(event, staged_lookup):
 
 def handle_with_git_lookup(event):
     """Handle the event with the real staged-file lookup, run in the event's working directory."""
-    return handle_shell_guard(event, functools.partial(staged_files, event.get("cwd")))
+    failed_probes = []
+    lookup = functools.partial(staged_files, event.get("cwd"), failed_probes)
+    output = handle_shell_guard(event, lookup)
+    if failed_probes:
+        warning = "Harness gate could not read these staged executables: " + ", ".join(failed_probes)
+        return {**(output or {}), "systemMessage": warning}
+    return output
 
 
 def main():

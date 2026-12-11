@@ -196,6 +196,37 @@ class GitCommitRuleTest(support.GateTestCase):
                 # Then
                 self.assertIsNone(decision)
 
+    def test_given_another_packages_same_named_test_when_committing_a_script_then_the_hook_names_the_script(self):
+        for prefix in ("", "packages/"):
+            with self.subTest(prefix=prefix):
+                # Given only the test in package a changed, while package b adds its own deploy script.
+                script = prefix + "b/scripts/deploy.sh"
+                staged = [("A", script), ("M", prefix + "a/tests/test_deploy.py")]
+                event = support.pre_bash("git commit")
+
+                # When
+                output = self.handle_shell(event, staged)
+
+                # Then
+                self.assert_pre_tool_use_output(output, "ask")
+                self.assertIn(script, output["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_given_a_matching_test_in_the_same_package_when_committing_then_its_script_is_covered(self):
+        for script, test in (
+            ("scripts/deploy.sh", "tests/unit/deploy.py"),
+            ("b/scripts/deploy.sh", "b/tests/test_deploy.py"),
+        ):
+            with self.subTest(test=test):
+                # Given the conventional test directory and scripts directory belong to the same package.
+                event = support.pre_bash("git commit")
+                staged = [("A", script), ("A", test)]
+
+                # When
+                output = self.handle_shell(event, staged)
+
+                # Then
+                self.assertIsNone(output)
+
     def test_given_only_added_test_files_when_committing_then_they_are_not_treated_as_scripts(self):
         for staged_file in STAGED_ADDED_TEST_FILES_ONLY:
             with self.subTest(staged_file=staged_file):
@@ -306,6 +337,32 @@ class StagedExecutableTest(support.ScriptTestCase):
         output = self.output_of(result)
         self.assert_pre_tool_use_output(output, "ask")
         self.assertIn(script.name, output["hookSpecificOutput"]["permissionDecisionReason"])
+
+
+    def test_given_a_probe_timeout_when_checking_a_mixed_index_then_it_warns_and_asks_about_the_known_script(self):
+        # Given a real index with an extensionless executable and an independently recognizable shell script.
+        root = Path(self.workdir)
+        subprocess.run(["git", "init", "-q", root], check=True)
+        (root / "build-tool").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (root / "build-tool").chmod(0o755)
+        (root / "deploy.sh").write_text("echo deploy\n", encoding="utf-8")
+        subprocess.run(["git", "add", "--", "build-tool", "deploy.sh"], cwd=root, check=True)
+        event = support.pre_bash("git commit")
+        event["cwd"] = self.workdir
+        shell_guard = support.load_module("shell_guard")
+
+        # When reading only the executable's staged content times out.
+        timeout = subprocess.TimeoutExpired("git grep", 5)
+        with mock.patch.object(shell_guard, "staged_shebang", side_effect=timeout):
+            output = shell_guard.handle_with_git_lookup(event)
+
+        # Then the user sees both the known script and the incomplete lookup.
+        self.assertIsNotNone(output, "the timeout suppressed the known script and the lookup warning")
+        decision = output["hookSpecificOutput"]
+        self.assertEqual("ask", decision["permissionDecision"])
+        self.assertIn("deploy.sh", decision["permissionDecisionReason"])
+        message = decision["permissionDecisionReason"] + " " + output.get("systemMessage", "")
+        self.assertRegex(message, r"(?i)timed out|timeout|could not|couldn't|unable|failed")
 
 
 class LineContinuationTest(support.GateTestCase):
