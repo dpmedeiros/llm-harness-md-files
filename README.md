@@ -83,7 +83,7 @@ The harness instructions and installed skills document guide reads, delegation, 
 - `AGENTS.md` holds the top-level rules and routes tasks to the relevant skills and guides in `dpmedeiros-llm-harness/`.
 - [Code review](skills/code-review/SKILL.md) applies the shared standards to local changes and GitHub or GitLab reviews. [Inspect Java dependencies](skills/inspect-java-dependencies/SKILL.md) uses source JARs and versioned documentation.
 - `dpmedeiros-llm-harness/CODE_STYLE.md` has language-agnostic defaults for writing and refactoring code, with test-authoring rules in `dpmedeiros-llm-harness/code-style/testing.md`.
-- `dpmedeiros-llm-harness/CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md` are cribbed summaries from github (original source forgotten) of the two Robert C. Martin books, used as review checklists.
+- `dpmedeiros-llm-harness/CLEAN_CODE.md` is a cribbed summary of Robert C. Martin's *Clean Code*, used as a review checklist. `CLEAN_ARCHITECTURE.md` states the *Clean Architecture* principles as the standard that code edits and reviews follow.
 - `dpmedeiros-llm-harness/SKILL_AUTHORING.md` has the rules for writing Claude Code skill files.
 - `voice-fingerprint.sanitized.json` is the voice fingerprint described below.
 

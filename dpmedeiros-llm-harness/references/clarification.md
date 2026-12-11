@@ -6,7 +6,7 @@ When the user asks for clarification, expresses confusion, or corrects an explan
 
 - Answer the immediate question clearly, then inspect what caused the confusion. Distinguish missing context or unclear wording from a design defect; a question alone does not establish that the design is wrong.
 - Fix the cause in the files that own it: documentation, specifications, examples, names, interfaces, workflows, or implementation as needed. Write for the next reader, with enough context to understand the result without this conversation.
-- Capture the reusable lesson in the relevant agent guidance. Keep project-specific rules in the project and put broadly applicable writing or design lessons in shared guidance. Revise existing rules where possible and keep each lesson in one authoritative place.
+- Capture the reusable lesson in the relevant agent guidance when it would have helped most recent sessions, not only this one. Keep project-specific rules in the project and put broadly applicable writing or design lessons in shared guidance. Revise existing rules where possible and keep each lesson in one authoritative place.
 - Apply the lesson recursively: check related material and the new edits for the same cause, correct affected parts, and remove conflicting or obsolete guidance. Stop when the identified cause is addressed across the relevant scope; keep unrelated cleanup out of the task.
 - Verify the changes against the clarification and current sources, using the required checks for any behavior changes. Briefly report what changed and what remains unresolved. If no persistent change is warranted, explain why.
 
