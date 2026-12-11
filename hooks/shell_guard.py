@@ -15,6 +15,7 @@ import os
 from pathlib import PurePosixPath
 import subprocess
 import sys
+import time
 from typing import NamedTuple
 
 # Python leaves this script's directory off sys.path under PYTHONSAFEPATH=1 or -P, and the shared modules live in it.
@@ -28,7 +29,7 @@ JAVAP_COMMAND = "javap"
 GIT_COMMAND = "git"
 GIT_COMMIT = "commit"
 GIT_OPTIONS_WITH_VALUE = frozenset(["-C", "-c"])
-GIT_TIMEOUT_SECONDS = 5
+GIT_TIMEOUT_SECONDS = 5  # Shared by the index and all probes within the ten-second hook.
 ADDED_STATUS = "A"
 STAGED_TEST_STATUSES = frozenset(["A", "M"])
 TEST_DIRECTORIES = frozenset(["test", "tests"])
@@ -101,30 +102,31 @@ def tested_stem(path):
 
 
 def association_directories(path, conventional_directories):
-    """Look for companions beside the file or beside its nearest conventional directory."""
-    parents = PurePosixPath(path).parents
-    for directory in parents:
-        if directory.name in conventional_directories:
-            return {parents[0], directory.parent}
-    return {parents[0]}
+    """Identify the containing directory and the package and subpath of a mirrored tree."""
+    parts = PurePosixPath(path).parent.parts
+    locations = {(parts, ())}
+    for index in reversed(range(len(parts))):
+        if parts[index] not in conventional_directories:
+            continue
+        package, subpath = parts[:index], parts[index + 1:]
+        locations.add((package, subpath))
+        if parts[index] in TEST_DIRECTORIES and subpath[:1] == ("unit",):
+            locations.add((package, subpath[1:]))
+        break
+    return locations
 
 
-def matching_script(test_path, scripts):
-    """Prefer the closest directory when two added scripts share a name. An ambiguous test covers neither."""
+def matching_script(test_path, scripts_by_stem):
+    """Credit a test only when its stem and directory identify one added script."""
     subject = tested_stem(test_path)
     if not subject:
         return None
     test_directories = association_directories(test_path, TEST_DIRECTORIES)
     candidates = [
-        path for path in scripts if os.path.splitext(os.path.basename(path))[0] == subject
-        and not test_directories.isdisjoint(association_directories(path, SCRIPT_DIRECTORIES))
+        path for path in scripts_by_stem.get(subject, ())
+        if not test_directories.isdisjoint(association_directories(path, SCRIPT_DIRECTORIES))
     ]
-    if not candidates:
-        return None
-    by_directory = sorted((len(os.path.commonpath((test_path, path))), path) for path in candidates)
-    if len(by_directory) > 1 and by_directory[-1][0] == by_directory[-2][0]:
-        return None
-    return by_directory[-1][1]
+    return candidates[0] if len(candidates) == 1 else None
 
 
 def decide_commit(staged):
@@ -136,7 +138,10 @@ def decide_commit(staged):
     ]
     if not scripts:
         return None
-    covered = {matching_script(entry.path, scripts) for entry in entries if entry.status in STAGED_TEST_STATUSES}
+    scripts_by_stem = {}
+    for path in scripts:
+        scripts_by_stem.setdefault(PurePosixPath(path).stem, []).append(path)
+    covered = {matching_script(entry.path, scripts_by_stem) for entry in entries if entry.status in STAGED_TEST_STATUSES}
     uncovered = [path for path in scripts if path not in covered]
     if not uncovered:
         return None
@@ -161,11 +166,12 @@ def decide_shell_guard(event, staged_lookup):
     return None
 
 
-def staged_shebang(cwd, path):
+def staged_shebang(cwd, path, timeout):
     """Check the first line in the index, including when the working copy has changed or disappeared."""
     result = subprocess.run(
-        ["git", "grep", "--cached", "--no-color", "-I", "-h", "-n", "-m1", "^#!", "--", ":(top,literal)" + path],
-        cwd=cwd, capture_output=True, timeout=GIT_TIMEOUT_SECONDS,
+        ["git", "grep", "--cached", "--no-color", "--no-column", "-I", "-h", "-n", "-m1", "^#!",
+         "--", ":(top,literal)" + path],
+        cwd=cwd, capture_output=True, timeout=timeout,
     )
     if result.returncode == 1:  # git grep found no matching line
         return False
@@ -173,41 +179,49 @@ def staged_shebang(cwd, path):
     return result.stdout.startswith(b"1:#!")
 
 
-def classify_staged_file(cwd, entry, mode, failed_probes):
-    if entry.status != ADDED_STATUS or mode != b"100755" or is_script(entry) or is_test_file(entry.path):
-        return entry
-    try:
-        return entry._replace(executable_script=staged_shebang(cwd, entry.path))
-    except (OSError, subprocess.SubprocessError):
-        failed_probes.append(entry.path)
-        return entry
+def probe_staged_file(cwd, entry, deadline, failed_probes):
+    remaining = deadline - time.monotonic()
+    if remaining > 0:
+        try:
+            return entry._replace(executable_script=staged_shebang(cwd, entry.path, remaining))
+        except (OSError, subprocess.SubprocessError):
+            pass
+    failed_probes.append(entry.path)
+    return entry
 
 
-def parse_staged_files(output, cwd, failed_probes):
+def parse_staged_files(output):
     """With --diff-filter=AM, each raw header has exactly one NUL-delimited path."""
     fields = iter(output.split(b"\0")[:-1])
     entries = []
+    probes = []
     for header, raw_path in zip(fields, fields):
         _, mode, _, _, status = header.split()
         if mode not in (b"100644", b"100755"):
             continue
         entry = StagedFile(status.decode("ascii"), os.fsdecode(raw_path))
-        entries.append(classify_staged_file(cwd, entry, mode, failed_probes))
-    return entries
+        if entry.status == ADDED_STATUS and mode == b"100755" and not is_script(entry) and not is_test_file(entry.path):
+            probes.append(len(entries))
+        entries.append(entry)
+    return entries, probes
 
 
 def staged_files(cwd, failed_probes):
     """Return added and modified index entries, or [] when git cannot say."""
     command = ["git", "diff", "--cached", "--raw", "--diff-filter=AM", "-z"]
+    deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
     try:
         result = subprocess.run(
             command, cwd=cwd, capture_output=True, timeout=GIT_TIMEOUT_SECONDS
         )
         if result.returncode != 0:
             return []
-        return parse_staged_files(result.stdout, cwd, failed_probes)
     except (OSError, subprocess.SubprocessError):
         return []
+    entries, probes = parse_staged_files(result.stdout)
+    for index in probes:
+        entries[index] = probe_staged_file(cwd, entries[index], deadline, failed_probes)
+    return entries
 
 
 def handle_shell_guard(event, staged_lookup):
