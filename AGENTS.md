@@ -36,10 +36,6 @@ During a design discussion or handoff, follow the project's checkpoint procedure
 ## Design reviews
 Exercise independent architectural judgment when reviewing a design or when the user supplies one. Evaluate it against the problem, constraints, and existing system. State your assessment and recommended approach, including where you disagree and why.
 
-### Architectural reduction review
-
-For design work, follow the project's reduction and transitive-removal procedures if it has them. Otherwise use the installed `architectural-reduction-review` skill. Design Walkthrough supplies the skill and its procedure for tracing what must also be removed after a proposal is rejected. If the skill is unavailable, read its public source. [Architectural reduction review](https://github.com/dpmedeiros/agent-design-walkthrough-plugin/blob/main/skills/architectural-reduction-review/SKILL.md) · [Transitive architectural removal](https://github.com/dpmedeiros/agent-design-walkthrough-plugin/blob/main/skills/architectural-reduction-review/SKILL.md#transitive-architectural-removal)
-
 ## Code Reviews
 
 Before reviewing code, read [CLEAN_CODE.md](dpmedeiros-llm-harness/CLEAN_CODE.md) for readability, responsibility and duplication checks and [CLEAN_ARCHITECTURE.md](dpmedeiros-llm-harness/CLEAN_ARCHITECTURE.md) for SOLID principles, component responsibilities and dependency rules. Apply those guides to the actual requirements and existing system. For design changes proposed by the review, follow the [design-review procedure](#design-reviews).
