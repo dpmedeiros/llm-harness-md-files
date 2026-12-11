@@ -17,10 +17,6 @@ Before changing a plugin or its bundled files, read [Plugin versions](dpmedeiros
 ## Writing code
 Before writing or editing code in a given language, read [CODE_STYLE.md](dpmedeiros-llm-harness/CODE_STYLE.md) and [CLEAN_ARCHITECTURE.md](dpmedeiros-llm-harness/CLEAN_ARCHITECTURE.md). Don't read them unless you're actually writing or editing code.
 
-## Independent implementation agents
-
-For every coding task, including work performed through skills, use separate agents for test writing, initial implementation and fixes. Follow the independent-implementation skill.
-
 ## Writing prose
 
 Use the engineering-writing skill for all writing, including every reply in the current chat. [Engineering writing skill](https://github.com/dpmedeiros/agent-engineering-writing-plugin/blob/main/skills/engineering-writing/SKILL.md)
