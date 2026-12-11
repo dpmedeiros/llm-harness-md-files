@@ -12,7 +12,7 @@ When the user asks for clarification, expresses confusion, or corrects an explan
 
 ### Document synchronization checkpoints
 
-While a `design-walkthrough` review is running, that skill's synchronization rules govern. The rest of this section applies to other design discussions.
+While a design walkthrough is running, use the walkthrough skill's checkpoints. Use this procedure for other design discussions and handoffs.
 
 During a design discussion, answer the current question and keep provisional decisions and pending edits in the conversation or existing review log. An exploratory question alone establishes no requirements change. Follow the project's checkpoint procedure when one is provided.
 

@@ -1,7 +1,7 @@
 {
   "name": "harness-gate",
-  "version": "0.1.10",
-  "description": "Hooks that enforce the AGENTS.md rules a script can check: read the guides before editing code, reviewing or delegating, and a few command checks.",
+  "version": "0.1.11",
+  "description": "Shared code review and Java dependency inspection skills with hooks for supported harness rules.",
   "author": {
     "name": "Daniel Medeiros"
   },

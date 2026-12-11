@@ -76,11 +76,12 @@ codex plugin add harness-gate@agent-plugin-marketplace
 
 Start a new session and use `/hooks` to review and trust the Bash hook. If it does not appear, check that `harness-gate@agent-plugin-marketplace` is installed and that its displayed source ends in `hooks/codex/hooks.json`. If Codex marks the hook as changed after a plugin update, review the new definition before trusting it. [Codex hook trust](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)
 
-The written `AGENTS.md` rules still govern guide reads, delegation, reviews, plan exit, and staged tests. Those hooks are deferred for Codex 0.175.0. The standalone Engineering writing plugin supplies its own session-start hook. [Supported and deferred rules](codex-hook-plugin-plan.md#codex-01750-implementation-scope)
+The harness instructions and installed skills document guide reads, delegation, reviews, plan exit, and staged tests. The original Codex hook release deferred enforcement of those rules. The standalone Engineering Writing plugin supplies its own session-start hook. [Supported and deferred rules](codex-hook-plugin-plan.md#codex-01750-implementation-scope)
 
 ## What's in the repo
 
-- `AGENTS.md` holds the top-level rules and routes tasks to the relevant skills and to the docs in `dpmedeiros-llm-harness/`. It names `CODE_STYLE.md` before writing code, `CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md` before a code review, and `SKILL_AUTHORING.md` before editing a skill.
+- `AGENTS.md` holds the top-level rules and routes tasks to the relevant skills and guides in `dpmedeiros-llm-harness/`.
+- [Code review](skills/code-review/SKILL.md) applies the shared standards to local changes and GitHub or GitLab reviews. [Inspect Java dependencies](skills/inspect-java-dependencies/SKILL.md) uses source JARs and versioned documentation.
 - `dpmedeiros-llm-harness/CODE_STYLE.md` has language-agnostic defaults for writing and refactoring code, with test-authoring rules in `dpmedeiros-llm-harness/code-style/testing.md`.
 - `dpmedeiros-llm-harness/CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md` are cribbed summaries from github (original source forgotten) of the two Robert C. Martin books, used as review checklists.
 - `dpmedeiros-llm-harness/SKILL_AUTHORING.md` has the rules for writing Claude Code skill files.

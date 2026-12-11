@@ -19,7 +19,7 @@ Before writing or editing code in a given language, read [CODE_STYLE.md](dpmedei
 
 ## Independent implementation agents
 
-For every coding task, use separate agents for test writing, code implementation and fixes, including work performed through skills. Follow the project's role procedure when provided; otherwise read the [independent implementation procedure](dpmedeiros-llm-harness/references/implementation.md) before writing code or dispatching a coding agent.
+For every coding task, including work performed through skills, use separate agents for test writing, initial implementation and fixes. Follow the independent-implementation skill.
 
 ## Writing prose
 
@@ -27,27 +27,11 @@ Use the engineering-writing skill for all writing, including every reply in the 
 
 ## Learn from clarification and confusion
 
-When the user asks for clarification, expresses confusion or corrects an explanation or design, read the [clarification procedure](dpmedeiros-llm-harness/references/clarification.md#learn-from-clarification-and-confusion) to address the cause in the project and relevant guidance.
-
-### Document synchronization checkpoints
-
-During a design discussion or handoff, follow the project's checkpoint procedure when provided; otherwise read the [document synchronization procedure](dpmedeiros-llm-harness/references/clarification.md#document-synchronization-checkpoints). A checkpoint grants no approval or implementation authorization.
+When the user asks for clarification, expresses confusion, corrects an explanation or design, or requests a handoff outside a walkthrough, read the [clarification and synchronization procedure](dpmedeiros-llm-harness/references/clarification.md).
 
 ## Design reviews
 Exercise independent architectural judgment when reviewing a design or when the user supplies one. Evaluate it against the problem, constraints, and existing system. State your assessment and recommended approach, including where you disagree and why.
 
-## Code Reviews
+## Code review standards
 
-Before reviewing code, read [CLEAN_CODE.md](dpmedeiros-llm-harness/CLEAN_CODE.md) for readability, responsibility and duplication checks and [CLEAN_ARCHITECTURE.md](dpmedeiros-llm-harness/CLEAN_ARCHITECTURE.md) for SOLID principles, component responsibilities and dependency rules. Apply those guides to the actual requirements and existing system. For design changes proposed by the review, follow the [design-review procedure](#design-reviews).
-
-When a review skill reports, apply both guides to the same diff and append the findings as their own section, `## Clean code and architecture`. Skip this when the skill already received both guides as standards sources.
-
-## Inspecting third-party library internals (Java/Maven)
-Don't use `javap` to inspect library bytecode. Instead, download the sources jar and read the
-real source: `mvn dependency:get -Dartifact=<groupId>:<artifactId>:<version>:jar:sources`, then
-unzip the resulting `*-sources.jar` from the local `~/.m2` repo and read the `.java` files
-directly. Also check the library's official reference docs/Javadoc online for documented
-behavior/recommendations before relying solely on source-reading inference.
-
-## Reviewing GitLab/GitHub MRs/PRs
-When reviewing a GitLab merge request or a GitHub PR, don't pull file contents one-by-one through the GitLab MCP/API (base64 blobs, per-file diff calls) — fetch the source branch (`git fetch origin <branch>`) and check it out into a worktree (`git worktree add <scratch-path> FETCH_HEAD`), then use normal local tools (`git diff develop...HEAD`, Read, Grep) against it. Much cheaper and less error-prone than decoding API responses.
+For every code review, apply the standards in `harness-gate:code-review`, including when another skill conducts the review.
