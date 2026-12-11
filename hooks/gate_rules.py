@@ -14,6 +14,7 @@ CODE_EXTENSIONS = frozenset(
 
 REVIEW_SKILL_NAMES = frozenset(["code-review", "security-review"])
 EXEMPT_REVIEW_PREFIXES = ("mattpocock-skills:",)
+ENGINEERING_WRITING_SKILL_NAME = "engineering-writing"
 
 
 def last_segment(name):

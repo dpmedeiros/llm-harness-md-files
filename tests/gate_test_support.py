@@ -8,6 +8,9 @@ State is never built by hand: tests feed synthetic events through ``ledger_entri
 record events with ``handle_record`` and let the handlers load them back from the ledger directory. No tool event
 produces an ``unreview`` entry, because only the Stop hook closes a review; a test that needs one on its own takes it
 from ``ledger_state.unreview_entry``.
+
+Each test gets its own Claude config directory, with the engineering-writing plugin installed unless a test builds a
+different one, so no test reads the real ``~/.claude``.
 """
 import collections
 import importlib
@@ -24,6 +27,10 @@ REPO_ROOT = os.path.dirname(TESTS_DIR)
 HOOKS_DIR = os.path.join(REPO_ROOT, "hooks")
 DOCS_DIR_NAME = "dpmedeiros-llm-harness"
 HEADING = "## Clean code and architecture"
+ENGINEERING_WRITING = "engineering-writing"
+ENGINEERING_WRITING_SKILL = "engineering-writing:engineering-writing"
+ENGINEERING_WRITING_PLUGIN_KEY = "engineering-writing@agent-plugin-marketplace"
+OTHER_PLUGIN_KEY = "harness-gate@agent-plugin-marketplace"
 
 SESSION_ID = "session-1"
 OTHER_SESSION_ID = "session-2"
@@ -122,6 +129,11 @@ def post_background_review(agent_id=REVIEW_TASK_ID, actor=MAIN, prompt_id=PROMPT
     return post_skill("code-review", actor, prompt_id, session_id, tool_response=response)
 
 
+def post_engineering_writing(name=ENGINEERING_WRITING_SKILL, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
+    """A Skill call to the engineering-writing skill, which must follow the latest review before its reply."""
+    return post_skill(name, actor, prompt_id, session_id)
+
+
 def post_report_findings(actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
     return tool_event("PostToolUse", "ReportFindings", {}, actor, prompt_id, session_id)
 
@@ -179,6 +191,41 @@ def stop_event(
     return event
 
 
+def installed_plugins_path(config_dir):
+    return os.path.join(config_dir, "plugins", "installed_plugins.json")
+
+
+def write_installed_plugins_text(config_dir, text):
+    """Write `plugins/installed_plugins.json` under the config directory with exactly the given text."""
+    path = installed_plugins_path(config_dir)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as plugins_file:
+        plugins_file.write(text)
+    return path
+
+
+def installed_plugins_document(*plugin_keys):
+    """The captured shape of `installed_plugins.json`: a version, and `plugins` keyed `<plugin>@<marketplace>`."""
+    plugins = {
+        key: [{"scope": "user", "installPath": "/plugins/cache/" + key.replace("@", "/"), "version": "1.0.0"}]
+        for key in plugin_keys
+    }
+    return {"version": 2, "plugins": plugins}
+
+
+def write_installed_plugins(config_dir, *plugin_keys):
+    return write_installed_plugins_text(config_dir, json.dumps(installed_plugins_document(*plugin_keys)))
+
+
+def write_standalone_skill(config_dir, skill_name):
+    """Install a skill outside any plugin, as `skills/<name>/SKILL.md` under the config directory."""
+    path = os.path.join(config_dir, "skills", skill_name, "SKILL.md")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as skill_file:
+        skill_file.write("---\nname: " + skill_name + "\n---\n")
+    return path
+
+
 def staged_lookup_of(*entries):
     """A stand-in for `git diff --cached --name-status`: returns the given (status, path) tuples."""
 
@@ -205,6 +252,14 @@ class GateTestCase(unittest.TestCase):
         self.docs_root = os.path.join(self.workdir, DOCS_DIR_NAME)
         os.makedirs(self.docs_root)
         self.ledger_root = os.path.join(self.workdir, "ledger")
+        self.config_dir = self.new_config_dir("claude-config")
+        write_installed_plugins(self.config_dir, OTHER_PLUGIN_KEY, ENGINEERING_WRITING_PLUGIN_KEY)
+
+    def new_config_dir(self, name):
+        """An empty Claude config directory under the temporary working directory. The real one is never read."""
+        config_dir = os.path.join(self.workdir, name)
+        os.makedirs(config_dir)
+        return config_dir
 
     def docs_path(self, relative):
         return os.path.join(self.docs_root, *relative.split("/"))
@@ -238,9 +293,9 @@ class GateTestCase(unittest.TestCase):
     def decide_shell(self, event, staged=()):
         return load_module("shell_guard").decide_shell_guard(event, staged_lookup_of(*staged))
 
-    def decide_heading(self, event, after=()):
+    def decide_heading(self, event, after=(), engineering_writing_available=True):
         state = self.state_after(*after)
-        return load_module("review_heading").decide_review_heading(event, state)
+        return load_module("review_heading").decide_review_heading(event, state, engineering_writing_available)
 
     def record(self, *events):
         record = load_module("record")
@@ -256,8 +311,11 @@ class GateTestCase(unittest.TestCase):
     def handle_shell(self, event, staged=()):
         return load_module("shell_guard").handle_shell_guard(event, staged_lookup_of(*staged))
 
-    def handle_heading(self, event):
-        return load_module("review_heading").handle_review_heading(event, self.ledger_root)
+    def handle_heading(self, event, config_dir=None):
+        """Run the Stop handler against the temporary ledger and a config directory, by default one with
+        engineering-writing installed."""
+        chosen = self.config_dir if config_dir is None else config_dir
+        return load_module("review_heading").handle_review_heading(event, self.ledger_root, chosen)
 
     def ledger_file(self, agent_key, session_id=SESSION_ID):
         return os.path.join(self.ledger_root, session_id, agent_key + ".jsonl")
@@ -301,20 +359,32 @@ class GateTestCase(unittest.TestCase):
         self.assertEqual("block", output["decision"])
         self.assertIn(HEADING, output["reason"])
 
+    def assert_stop_block_naming(self, output, *parts):
+        """A Stop block whose reason names each of the parts, whichever of them is missing from the reply."""
+        self.assertIsNotNone(output)
+        self.assertEqual({"decision", "reason"}, set(output))
+        self.assertEqual("block", output["decision"])
+        for part in parts:
+            self.assertIn(part, output["reason"])
+
 
 class ScriptTestCase(GateTestCase):
     """Runs the real entry scripts as subprocesses, with TMPDIR pointed at the temporary working directory.
 
-    The scripts start the way hooks.json starts them, as `python3 <script>`, with the interpreter's default path. The
-    scripts import the shared modules that sit beside them, so tests that remove that default (`PYTHONSAFEPATH`) pass
-    their own environment. `-B` keeps the interpreter from writing bytecode into the hooks directory.
+    CLAUDE_CONFIG_DIR points at the temporary config directory, which has engineering-writing installed, so no script
+    reads the real one. The scripts start the way hooks.json starts them, as `python3 <script>`, with the interpreter's
+    default path. The scripts import the shared modules that sit beside them, so tests that remove that default
+    (`PYTHONSAFEPATH`) pass their own environment. `-B` keeps the interpreter from writing bytecode into the hooks
+    directory.
     """
 
     def default_ledger_file(self, agent_key, session_id=SESSION_ID):
         return os.path.join(self.workdir, "llm-harness-gate", session_id, agent_key + ".jsonl")
 
-    def script_env(self):
-        return dict(os.environ, TMPDIR=self.workdir)
+    def script_env(self, config_dir=None):
+        """The scripts' environment: TMPDIR and CLAUDE_CONFIG_DIR inside the temporary working directory."""
+        chosen = self.config_dir if config_dir is None else config_dir
+        return dict(os.environ, TMPDIR=self.workdir, CLAUDE_CONFIG_DIR=chosen)
 
     def run_script(self, script_name, stdin_text, env=None):
         # Importing first keeps a missing script a ModuleNotFoundError in this test, not an exit code from Python.

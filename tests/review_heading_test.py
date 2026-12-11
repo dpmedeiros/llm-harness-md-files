@@ -6,6 +6,14 @@ twice. A review launched in the background is still running at the Stop that end
 arrive in a later turn. A `ReportFindings` call changes none of this: it writes no entry, so a review reported through
 that tool is checked at its Stop like any other.
 
+The checking Stop also needs the engineering-writing skill: the main ledger must record a call to it after the latest
+review entry, compared by the name's last segment. A call recorded only before that review does not count. The Stop is
+allowed only when the reply has the section and that call follows the review, and the block reason names what is
+missing.
+
+The skill call is required only when engineering-writing is installed under the Claude config directory. When it is
+not, the check is the heading alone, and the block reason does not mention engineering-writing.
+
 A reply has the section when one of its lines is the heading and nothing else but trailing spaces, tabs or a carriage
 return. A line ends at a newline, so a carriage return that is not followed by one does not end it. A reply that only
 mentions the heading text, in a sentence, a list item, a quote or inline code, does not.
@@ -28,6 +36,10 @@ FINDINGS_MESSAGE = "The review found one bug."
 NO_FINDINGS_MESSAGE = "Findings: none."
 # The final message of a real session that closed a review without the section: a sentence, not a heading line.
 CAPTURED_MENTION = "I left out the `" + HEADING + "` section, as you asked."
+REPLY_WITH_HEADING = FINDINGS_MESSAGE + "\n\n" + HEADING + "\n- Nothing to flag."
+ENGINEERING_WRITING = support.ENGINEERING_WRITING
+# Names whose last segment is the engineering-writing skill: plugin-qualified, bare, and under another plugin.
+ENGINEERING_WRITING_NAMES = (support.ENGINEERING_WRITING_SKILL, "engineering-writing", "foo:engineering-writing")
 
 
 def launching_stop(stop_hook_active=False):
@@ -168,12 +180,12 @@ class DecideReviewHeadingTest(support.GateTestCase):
                 self.assert_decision(decision, "block")
 
     def test_given_a_review_in_the_turn_when_the_reply_has_the_heading_then_it_is_not_blocked(self):
-        # Given
-        review = support.post_skill("engineering:code-review")
+        # Given a review followed by the engineering-writing skill
+        usage = [support.post_skill("engineering:code-review"), support.post_engineering_writing()]
         event = support.stop_event("Findings: none.\n\n" + HEADING + "\n- Nothing to flag.\n")
 
         # When
-        decision = self.decide_heading(event, after=[review])
+        decision = self.decide_heading(event, after=usage)
 
         # Then
         self.assertIsNone(decision)
@@ -302,12 +314,12 @@ class DecideBackgroundReviewTest(support.GateTestCase):
         self.assertIn(HEADING, decision.reason)
 
     def test_given_a_background_review_when_the_findings_turn_stops_with_the_heading_then_it_is_not_blocked(self):
-        # Given
-        review = support.post_background_review()
+        # Given the findings turn invoked the engineering-writing skill
+        usage = [support.post_background_review(), support.post_engineering_writing(prompt_id=support.OTHER_PROMPT_ID)]
         event = findings_stop(FINDINGS_MESSAGE + "\n\n" + HEADING + "\n- Nothing to flag.")
 
         # When
-        decision = self.decide_heading(event, after=[review])
+        decision = self.decide_heading(event, after=usage)
 
         # Then
         self.assertIsNone(decision)
@@ -400,14 +412,14 @@ class DecideHeadingLineTest(support.GateTestCase):
         self.assertIn(HEADING, decision.reason)
 
     def test_given_a_reply_with_the_heading_on_a_line_of_its_own_when_a_review_ran_then_it_is_not_blocked(self):
-        # Given each reply in which one line is the heading
-        review = support.post_skill("code-review")
+        # Given a review followed by the engineering-writing skill, and each reply in which one line is the heading
+        usage = [support.post_skill("code-review"), support.post_engineering_writing()]
         for name, reply in replies_with_the_heading_on_a_line_of_its_own().items():
             with self.subTest(heading=name):
                 event = support.stop_event(reply)
 
                 # When
-                decision = self.decide_heading(event, after=[review])
+                decision = self.decide_heading(event, after=usage)
 
                 # Then
                 self.assertIsNone(decision)
@@ -451,8 +463,8 @@ class HandleReviewHeadingTest(support.GateTestCase):
         self.assert_stop_block_output(output)
 
     def test_given_a_review_with_the_heading_when_the_main_thread_stops_then_it_is_not_blocked(self):
-        # Given
-        self.record(support.post_skill("engineering:code-review"))
+        # Given a review followed by the engineering-writing skill
+        self.record(support.post_skill("engineering:code-review"), support.post_engineering_writing())
         event = support.stop_event("Findings: none.\n\n" + HEADING + "\n- Nothing to flag.")
 
         # When
@@ -587,8 +599,10 @@ class HandleBackgroundReviewTest(support.GateTestCase):
         self.assertEqual(before, self.main_ledger())
 
     def test_given_a_background_review_when_the_findings_turn_stops_with_the_heading_then_it_closes_the_review(self):
-        # Given
-        self.record(support.post_background_review())
+        # Given the findings turn invoked the engineering-writing skill
+        self.record(
+            support.post_background_review(), support.post_engineering_writing(prompt_id=support.OTHER_PROMPT_ID)
+        )
         before = self.main_ledger()
         event = findings_stop(FINDINGS_MESSAGE + "\n\n" + HEADING + "\n- Nothing to flag.")
 
@@ -682,8 +696,10 @@ class HandleBackgroundReviewTest(support.GateTestCase):
         self.assertEqual(before + [UNREVIEW], self.main_ledger())
 
     def test_given_findings_reported_through_the_tool_when_the_stop_has_the_heading_then_it_closes_the_review(self):
-        # Given
-        self.record(support.post_skill("code-review"), support.post_report_findings())
+        # Given a review, the engineering-writing skill and a ReportFindings call
+        self.record(
+            support.post_skill("code-review"), support.post_engineering_writing(), support.post_report_findings()
+        )
         before = self.main_ledger()
         event = support.stop_event("Reported through the findings tool.\n\n" + HEADING + "\n- Nothing to flag.")
 
@@ -794,9 +810,12 @@ class HandleBackgroundReviewTest(support.GateTestCase):
 
 class HandleHeadingLineTest(support.GateTestCase):
     def open_a_review(self):
-        """Start from a ledger that holds one open review and nothing else, whatever an earlier case wrote."""
+        """Start from a ledger that holds one open review followed by the engineering-writing skill, and nothing else.
+
+        The skill call keeps these cases about the heading line alone, whatever an earlier case wrote.
+        """
         self.reset_ledger()
-        self.record(support.post_skill("code-review"))
+        self.record(support.post_skill("code-review"), support.post_engineering_writing())
 
     def main_ledger(self):
         return self.ledger_entries_on_disk("main")
@@ -863,6 +882,414 @@ class HandleHeadingLineTest(support.GateTestCase):
                 # Then
                 self.assert_stop_block_output(output)
                 self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+
+class DecideEngineeringWritingTest(support.GateTestCase):
+    def test_given_no_engineering_writing_after_the_review_when_the_reply_has_the_heading_then_it_is_blocked(self):
+        # Given
+        review = support.post_skill("code-review")
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assert_decision(decision, "block")
+        self.assertIn(ENGINEERING_WRITING, decision.reason)
+
+    def test_given_engineering_writing_only_before_the_review_when_the_reply_has_the_heading_then_it_is_blocked(self):
+        # Given an engineering-writing call earlier in the session than the review
+        usage = [support.post_engineering_writing(), support.post_skill("code-review")]
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        decision = self.decide_heading(event, after=usage)
+
+        # Then
+        self.assert_decision(decision, "block")
+        self.assertIn(ENGINEERING_WRITING, decision.reason)
+
+    def test_given_engineering_writing_between_two_reviews_when_the_reply_has_the_heading_then_it_is_blocked(self):
+        # Given an engineering-writing call after the first review and before the latest one
+        usage = [
+            support.post_skill("code-review"),
+            support.post_engineering_writing(),
+            support.post_skill("security-review"),
+        ]
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        decision = self.decide_heading(event, after=usage)
+
+        # Then
+        self.assert_decision(decision, "block")
+        self.assertIn(ENGINEERING_WRITING, decision.reason)
+
+    def test_given_engineering_writing_after_the_review_when_the_reply_has_the_heading_then_it_is_not_blocked(self):
+        # Given each name whose last segment is the engineering-writing skill, called after the review
+        for name in ENGINEERING_WRITING_NAMES:
+            with self.subTest(skill=name):
+                usage = [support.post_skill("code-review"), support.post_engineering_writing(name)]
+                event = support.stop_event(REPLY_WITH_HEADING)
+
+                # When
+                decision = self.decide_heading(event, after=usage)
+
+                # Then
+                self.assertIsNone(decision)
+
+    def test_given_engineering_writing_before_and_after_the_review_when_the_reply_has_the_heading_then_not_blocked(
+        self,
+    ):
+        # Given
+        usage = [
+            support.post_engineering_writing(),
+            support.post_skill("code-review"),
+            support.post_engineering_writing(),
+        ]
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        decision = self.decide_heading(event, after=usage)
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_a_skill_that_only_contains_the_name_after_the_review_when_the_reply_has_the_heading_then_blocked(
+        self,
+    ):
+        # Given a skill whose last segment is not the engineering-writing skill's name
+        usage = [support.post_skill("code-review"), support.post_skill("engineering-writing:writing-review")]
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        decision = self.decide_heading(event, after=usage)
+
+        # Then
+        self.assert_decision(decision, "block")
+        self.assertIn(ENGINEERING_WRITING, decision.reason)
+
+    def test_given_neither_engineering_writing_nor_the_heading_when_a_review_ran_then_the_reason_names_both(self):
+        # Given
+        review = support.post_skill("code-review")
+        event = support.stop_event(FINDINGS_MESSAGE)
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assert_decision(decision, "block")
+        self.assertIn(ENGINEERING_WRITING, decision.reason)
+        self.assertIn(HEADING, decision.reason)
+
+    def test_given_engineering_writing_after_the_review_when_the_reply_lacks_the_heading_then_it_names_the_heading(
+        self,
+    ):
+        # Given
+        usage = [support.post_skill("code-review"), support.post_engineering_writing()]
+        event = support.stop_event(FINDINGS_MESSAGE)
+
+        # When
+        decision = self.decide_heading(event, after=usage)
+
+        # Then
+        self.assert_decision(decision, "block")
+        self.assertIn(HEADING, decision.reason)
+
+    def test_given_a_background_review_when_the_findings_turn_has_the_heading_but_no_engineering_writing_then_blocked(
+        self,
+    ):
+        # Given the findings turn, with the review's task no longer running
+        review = support.post_background_review()
+        event = findings_stop(REPLY_WITH_HEADING)
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assert_decision(decision, "block")
+        self.assertIn(ENGINEERING_WRITING, decision.reason)
+
+    def test_given_a_background_review_still_running_when_no_engineering_writing_was_invoked_then_it_is_not_blocked(
+        self,
+    ):
+        # Given the launching turn's Stop, with the review's task still running
+        review = support.post_background_review()
+        event = launching_stop()
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_the_stop_hook_is_already_active_when_no_engineering_writing_followed_the_review_then_not_blocked(
+        self,
+    ):
+        # Given
+        review = support.post_skill("code-review")
+        event = support.stop_event(REPLY_WITH_HEADING, stop_hook_active=True)
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_the_exempt_standards_review_when_no_engineering_writing_was_invoked_then_it_is_not_blocked(self):
+        # Given
+        review = support.post_skill("mattpocock-skills:code-review")
+        event = support.stop_event("Standards and spec findings.")
+
+        # When
+        decision = self.decide_heading(event, after=[review])
+
+        # Then
+        self.assertIsNone(decision)
+
+
+class HandleEngineeringWritingTest(support.GateTestCase):
+    def main_ledger(self):
+        return self.ledger_entries_on_disk("main")
+
+    def test_given_no_engineering_writing_after_the_review_when_the_reply_has_the_heading_then_it_blocks_and_closes(
+        self,
+    ):
+        # Given
+        self.record(support.post_skill("engineering:code-review"))
+        before = self.main_ledger()
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assert_stop_block_naming(output, ENGINEERING_WRITING)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_engineering_writing_only_before_the_review_when_the_reply_has_the_heading_then_it_blocks(self):
+        # Given an engineering-writing call recorded earlier in the session than the review
+        self.record(support.post_engineering_writing(), support.post_skill("code-review"))
+        before = self.main_ledger()
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assert_stop_block_naming(output, ENGINEERING_WRITING)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_neither_engineering_writing_nor_the_heading_when_the_turn_stops_then_the_reason_names_both(self):
+        # Given
+        self.record(support.post_skill("code-review"))
+        event = support.stop_event(FINDINGS_MESSAGE)
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assert_stop_block_naming(output, ENGINEERING_WRITING, HEADING)
+
+    def test_given_engineering_writing_run_by_a_subagent_when_the_main_thread_stops_then_it_blocks(self):
+        # Given a main-thread review whose engineering-writing call was made by a subagent
+        self.record(support.post_skill("code-review"), support.post_engineering_writing(actor=support.SUBAGENT))
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assert_stop_block_naming(output, ENGINEERING_WRITING)
+
+    def test_given_engineering_writing_after_the_review_when_the_reply_has_the_heading_then_it_closes_the_review(self):
+        # Given
+        self.record(support.post_skill("code-review"), support.post_engineering_writing())
+        before = self.main_ledger()
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_a_background_review_when_the_findings_turn_lacks_engineering_writing_then_it_blocks_and_closes(
+        self,
+    ):
+        # Given
+        self.record(support.post_background_review())
+        before = self.main_ledger()
+        event = findings_stop(REPLY_WITH_HEADING)
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assert_stop_block_naming(output, ENGINEERING_WRITING)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_the_engineering_writing_stop_was_blocked_when_the_turn_stops_again_then_the_hook_is_silent(self):
+        # Given the first Stop was blocked for the missing skill call, which closed the review
+        self.record(support.post_skill("code-review"))
+        self.assert_stop_block_naming(self.handle_heading(support.stop_event(REPLY_WITH_HEADING)), ENGINEERING_WRITING)
+        before = self.main_ledger()
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before, self.main_ledger())
+
+    def test_given_the_stop_hook_is_active_when_no_engineering_writing_followed_the_review_then_silent_and_closes(
+        self,
+    ):
+        # Given
+        self.record(support.post_skill("code-review"))
+        before = self.main_ledger()
+        event = support.stop_event(REPLY_WITH_HEADING, stop_hook_active=True)
+
+        # When
+        output = self.handle_heading(event)
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+
+class DecideWithoutEngineeringWritingTest(support.GateTestCase):
+    def test_given_engineering_writing_unavailable_when_the_reply_has_the_heading_then_it_is_not_blocked(self):
+        # Given a review with no engineering-writing call after it
+        review = support.post_skill("code-review")
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        decision = self.decide_heading(event, after=[review], engineering_writing_available=False)
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_engineering_writing_unavailable_when_the_reply_lacks_the_heading_then_only_the_heading_is_named(
+        self,
+    ):
+        # Given
+        review = support.post_skill("code-review")
+        event = support.stop_event(FINDINGS_MESSAGE)
+
+        # When
+        decision = self.decide_heading(event, after=[review], engineering_writing_available=False)
+
+        # Then
+        self.assert_decision(decision, "block")
+        self.assertIn(HEADING, decision.reason)
+        self.assertNotIn(ENGINEERING_WRITING, decision.reason)
+
+    def test_given_engineering_writing_unavailable_when_a_background_findings_turn_has_the_heading_then_not_blocked(
+        self,
+    ):
+        # Given the findings turn, with the review's task no longer running
+        review = support.post_background_review()
+        event = findings_stop(REPLY_WITH_HEADING)
+
+        # When
+        decision = self.decide_heading(event, after=[review], engineering_writing_available=False)
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_engineering_writing_available_when_the_reply_has_the_heading_but_no_skill_call_then_it_is_blocked(
+        self,
+    ):
+        # Given the same review and reply as the unavailable case
+        review = support.post_skill("code-review")
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        decision = self.decide_heading(event, after=[review], engineering_writing_available=True)
+
+        # Then
+        self.assert_decision(decision, "block")
+        self.assertIn(ENGINEERING_WRITING, decision.reason)
+
+
+class HandleWithoutEngineeringWritingTest(support.GateTestCase):
+    def main_ledger(self):
+        return self.ledger_entries_on_disk("main")
+
+    def config_without_engineering_writing(self):
+        config_dir = self.new_config_dir("config-without-engineering-writing")
+        support.write_installed_plugins(config_dir, support.OTHER_PLUGIN_KEY)
+        return config_dir
+
+    def test_given_engineering_writing_not_installed_when_the_reply_has_the_heading_then_it_closes_the_review(self):
+        # Given a review with no engineering-writing call after it
+        self.record(support.post_skill("code-review"))
+        before = self.main_ledger()
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        output = self.handle_heading(event, self.config_without_engineering_writing())
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_engineering_writing_not_installed_when_the_reply_lacks_the_heading_then_it_blocks_and_closes(self):
+        # Given
+        self.record(support.post_skill("code-review"))
+        before = self.main_ledger()
+        event = support.stop_event(FINDINGS_MESSAGE)
+
+        # When
+        output = self.handle_heading(event, self.config_without_engineering_writing())
+
+        # Then
+        self.assert_stop_block_output(output)
+        self.assertNotIn(ENGINEERING_WRITING, output["reason"])
+        self.assertEqual(before + [UNREVIEW], self.main_ledger())
+
+    def test_given_an_empty_config_dir_when_the_reply_has_the_heading_then_it_is_not_blocked(self):
+        # Given a config directory with no plugins file and no standalone skills
+        self.record(support.post_skill("code-review"))
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        output = self.handle_heading(event, self.new_config_dir("empty-config"))
+
+        # Then
+        self.assertIsNone(output)
+
+    def test_given_a_malformed_installed_plugins_file_when_the_reply_has_the_heading_then_it_is_not_blocked(self):
+        # Given a plugins file that cannot be parsed, which counts as engineering-writing not installed
+        config_dir = self.new_config_dir("malformed-config")
+        support.write_installed_plugins_text(config_dir, "not json {")
+        self.record(support.post_skill("code-review"))
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        output = self.handle_heading(event, config_dir)
+
+        # Then
+        self.assertIsNone(output)
+
+    def test_given_the_standalone_skill_installed_when_the_reply_has_the_heading_but_no_skill_call_then_it_blocks(
+        self,
+    ):
+        # Given engineering-writing installed as a standalone skill, beside a malformed plugins file
+        config_dir = self.new_config_dir("standalone-config")
+        support.write_installed_plugins_text(config_dir, "not json {")
+        support.write_standalone_skill(config_dir, ENGINEERING_WRITING)
+        self.record(support.post_skill("code-review"))
+        event = support.stop_event(REPLY_WITH_HEADING)
+
+        # When
+        output = self.handle_heading(event, config_dir)
+
+        # Then
+        self.assert_stop_block_naming(output, ENGINEERING_WRITING)
 
 
 if __name__ == "__main__":

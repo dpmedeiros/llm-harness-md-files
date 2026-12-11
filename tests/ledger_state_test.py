@@ -299,9 +299,11 @@ class StateFromEntriesTest(support.GateTestCase):
         entries = ledger_state.ledger_entries(support.post_skill("code-review"))
         event = support.stop_event("Findings: none.")
 
-        # When
+        # When engineering-writing is unavailable, so the heading is the only requirement
         state = ledger_state.state_from_entries(entries)
-        decision = support.load_module("review_heading").decide_review_heading(event, state)
+        decision = support.load_module("review_heading").decide_review_heading(
+            event, state, engineering_writing_available=False
+        )
 
         # Then
         self.assert_decision(decision, "block")

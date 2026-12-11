@@ -67,12 +67,92 @@ class RecordThenGateTest(support.ScriptTestCase):
         self.assertIn(support.HEADING, output["reason"])
 
     def test_given_a_review_skill_recorded_when_the_reply_has_the_heading_then_review_heading_stays_silent(self):
-        # Given
-        self.record_all([support.post_skill("engineering:code-review")])
+        # Given a review followed by the engineering-writing skill
+        self.record_all([support.post_skill("engineering:code-review"), support.post_engineering_writing()])
         stop = support.stop_event("Findings: none.\n\n" + support.HEADING + "\n- Nothing to flag.")
 
         # When
         result = self.run_script_on("review_heading.py", stop)
+
+        # Then
+        self.assert_silent(result)
+
+    def test_given_a_review_without_engineering_writing_when_the_reply_has_the_heading_then_review_heading_blocks(self):
+        # Given a review recorded through record.py and no engineering-writing call after it
+        self.record_all([support.post_engineering_writing(), support.post_skill("engineering:code-review")])
+        stop = support.stop_event("Findings: none.\n\n" + support.HEADING + "\n- Nothing to flag.")
+
+        # When
+        result = self.run_script_on("review_heading.py", stop)
+
+        # Then
+        self.assertNotEqual("", result.stdout.strip(), "the script printed no block decision")
+        output = self.output_of(result)
+        self.assertEqual("block", output["decision"])
+        self.assertIn(support.ENGINEERING_WRITING, output["reason"])
+
+    def test_given_engineering_writing_not_installed_when_the_reply_has_the_heading_then_review_heading_stays_silent(
+        self,
+    ):
+        # Given a review with no engineering-writing call, and CLAUDE_CONFIG_DIR without the plugin
+        config_dir = self.new_config_dir("config-without-engineering-writing")
+        support.write_installed_plugins(config_dir, support.OTHER_PLUGIN_KEY)
+        self.record_all([support.post_skill("engineering:code-review")])
+        stop = support.stop_event("Findings: none.\n\n" + support.HEADING + "\n- Nothing to flag.")
+
+        # When
+        result = self.run_script_on("review_heading.py", stop, env=self.script_env(config_dir))
+
+        # Then
+        self.assert_silent(result)
+
+    def test_given_engineering_writing_not_installed_when_the_reply_lacks_the_heading_then_it_blocks_for_the_heading(
+        self,
+    ):
+        # Given
+        config_dir = self.new_config_dir("config-without-engineering-writing")
+        support.write_installed_plugins(config_dir, support.OTHER_PLUGIN_KEY)
+        self.record_all([support.post_skill("engineering:code-review")])
+        stop = support.stop_event("Findings: none.")
+
+        # When
+        result = self.run_script_on("review_heading.py", stop, env=self.script_env(config_dir))
+
+        # Then
+        self.assert_blocked_stop(result)
+        self.assertNotIn(support.ENGINEERING_WRITING, self.output_of(result)["reason"])
+
+    def test_given_no_claude_config_dir_variable_when_home_has_engineering_writing_then_review_heading_requires_it(
+        self,
+    ):
+        # Given CLAUDE_CONFIG_DIR unset and HOME pointing at a temporary directory whose .claude has the plugin
+        home = self.new_config_dir("home")
+        support.write_installed_plugins(os.path.join(home, ".claude"), support.ENGINEERING_WRITING_PLUGIN_KEY)
+        env = self.script_env()
+        del env["CLAUDE_CONFIG_DIR"]
+        env["HOME"] = home
+        self.record_all([support.post_skill("engineering:code-review")])
+        stop = support.stop_event("Findings: none.\n\n" + support.HEADING + "\n- Nothing to flag.")
+
+        # When
+        result = self.run_script_on("review_heading.py", stop, env=env)
+
+        # Then
+        self.assertNotEqual("", result.stdout.strip(), "the script printed no block decision")
+        output = self.output_of(result)
+        self.assertEqual("block", output["decision"])
+        self.assertIn(support.ENGINEERING_WRITING, output["reason"])
+
+    def test_given_no_claude_config_dir_variable_when_home_lacks_engineering_writing_then_the_heading_suffices(self):
+        # Given CLAUDE_CONFIG_DIR unset and HOME pointing at a temporary directory with no .claude
+        env = self.script_env()
+        del env["CLAUDE_CONFIG_DIR"]
+        env["HOME"] = self.new_config_dir("empty-home")
+        self.record_all([support.post_skill("engineering:code-review")])
+        stop = support.stop_event("Findings: none.\n\n" + support.HEADING + "\n- Nothing to flag.")
+
+        # When
+        result = self.run_script_on("review_heading.py", stop, env=env)
 
         # Then
         self.assert_silent(result)

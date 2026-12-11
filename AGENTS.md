@@ -31,3 +31,5 @@ Exercise independent architectural judgment when reviewing a design or when the 
 ## Code review standards
 
 For every code review, apply the standards in `harness-gate:code-review`, including when another skill conducts the review.
+
+When a review's findings arrive, including a background review's, invoke the `engineering-writing:engineering-writing` skill before writing the report. Follow its code review report layout.

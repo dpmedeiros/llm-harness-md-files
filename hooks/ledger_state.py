@@ -1,11 +1,18 @@
 """Ledger state: what happened, as ledger entries, and what those entries say, as a `State`.
 
 Pure, with no file I/O. `ledger_store` persists the entries. Callers treat `State` as opaque and ask it through
-`was_read`, `reduction_review_done`, `review_is_open` and `open_review_is_running`.
+`was_read`, `reduction_review_done`, `review_is_open`, `open_review_is_running` and `engineering_writing_after_review`.
 """
 import collections
 
-from gate_rules import DOCS_DIR_NAME, EXEMPT_REVIEW_PREFIXES, has_path_suffix, is_review_skill, last_segment
+from gate_rules import (
+    DOCS_DIR_NAME,
+    ENGINEERING_WRITING_SKILL_NAME,
+    EXEMPT_REVIEW_PREFIXES,
+    has_path_suffix,
+    is_review_skill,
+    last_segment,
+)
 
 MAIN_AGENT_KEY = "main"
 
@@ -19,7 +26,7 @@ REDUCTION_SKILL_FILE = REDUCTION_SKILL_NAME + "/SKILL.md"
 
 RUNNING_TASK_STATUS = "running"
 
-State = collections.namedtuple("State", ["reads", "skills", "open_reviews"])
+State = collections.namedtuple("State", ["reads", "skills", "open_reviews", "skills_after_review"])
 
 
 def is_main_thread(event):
@@ -105,12 +112,30 @@ def open_review_task_ids(entries):
     return tuple(entry.get("task_id") for entry in unclosed if entry.get("kind") == KIND_REVIEW)
 
 
+def latest_review_index(entries):
+    """The index of the latest review entry, or -1 when there is none."""
+    indexes = [index for index, entry in enumerate(entries) if entry.get("kind") == KIND_REVIEW]
+    return indexes[-1] if indexes else -1
+
+
+def skill_names_after_latest_review(entries):
+    """The skill names recorded after the latest review entry, oldest first; empty when no review was recorded.
+
+    A review skill's own skill entry precedes its review entry, so it never counts as being after its own review.
+    """
+    index = latest_review_index(entries)
+    if index < 0:
+        return ()
+    return tuple(entry["name"] for entry in entries[index + 1:] if entry.get("kind") == KIND_SKILL and "name" in entry)
+
+
 def state_from_entries(entries):
     """Fold ledger entries (oldest first) into a State. Callers treat the State as opaque."""
     return State(
         reads=field_values(entries, KIND_READ, "path"),
         skills=field_values(entries, KIND_SKILL, "name"),
         open_reviews=open_review_task_ids(entries),
+        skills_after_review=skill_names_after_latest_review(entries),
     )
 
 
@@ -129,6 +154,11 @@ def reduction_review_done(state):
 def review_is_open(state):
     """True when a review ran that no later `unreview` entry closed."""
     return bool(state.open_reviews)
+
+
+def engineering_writing_after_review(state):
+    """True when the engineering-writing skill was called after the latest review, under any plugin qualifier."""
+    return any(last_segment(name) == ENGINEERING_WRITING_SKILL_NAME for name in state.skills_after_review)
 
 
 def is_running_task_of(task, task_ids):
