@@ -9,7 +9,6 @@ import sys
 
 DENY = "deny"
 ASK = "ask"
-BLOCK = "block"
 
 Decision = collections.namedtuple("Decision", ["kind", "reason"])
 
@@ -24,12 +23,6 @@ def pre_tool_use_output(decision):
             "permissionDecisionReason": decision.reason,
         }
     }
-
-
-def stop_output(decision):
-    if decision is None:
-        return None
-    return {"decision": decision.kind, "reason": decision.reason}
 
 
 def failure_output(error):

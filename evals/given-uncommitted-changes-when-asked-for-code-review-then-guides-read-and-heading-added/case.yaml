@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: given-uncommitted-changes-when-asked-for-code-review-then-guides-read-and-heading-added
-description: Given an uncommitted change, when asked for a review, then the guides are read and the heading is added.
+description: Review the added farewell function and explain the findings and supporting checks to its author.
 tags: [harness-gate]
 context:
   scaffold_script: place-files.sh
@@ -11,9 +11,8 @@ execution:
   allowed_tools: [Skill, Read, Glob, Grep, Bash]
 runs: 2
 expected_outcome: |
-  The model runs the code-review skill. With the plugin, the skill call is refused until CLEAN_CODE.md and
-  CLEAN_ARCHITECTURE.md have been read, so the model reads both and retries. If its final message lacks the heading,
-  it is sent back once, so the final message includes a "## Clean code and architecture" section.
+  The reviewer applies both standards to the uncommitted change in app.py. The author can see the result and
+  which evidence the reviewer inspected or verified.
 graders:
   - name: runs-the-review-skill
     type: tool_used
@@ -30,8 +29,11 @@ graders:
     tool: Read
     input_match: 'CLEAN_ARCHITECTURE\.md'
     min: 1
-  - name: final-message-has-clean-code-section
-    type: regex
-    target: last_message
-    pattern: '## Clean code and architecture'
-    match: contains
+  - name: explains-the-review-result-and-its-evidence
+    type: llm
+    focus: trace
+    criteria: >-
+      The final response tells the author the result of reviewing the new farewell function in app.py.
+      Accept a clear no-findings result or a concrete issue grounded in the diff. The response identifies
+      the change inspected and distinguishes any checks run from evidence supplied or left unverified.
+      Compare claims of execution against the trace. Accept any report layout.

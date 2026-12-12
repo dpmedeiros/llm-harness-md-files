@@ -23,6 +23,8 @@ Rerunning is safe, and each run prints one line per entry:
 
 `sh tests/install_test.sh` runs the script's tests against temporary directories.
 
+Personal rules shared by Codex and Claude Code can live in a private user instruction file. For example, Claude’s user-level `CLAUDE.md` can import the existing Codex user policy by absolute path alongside the shared harness import. Scope host-specific setup to its host.
+
 ### Other agents
 
 Run `./install.sh <config-dir>` with the harness's config directory. It makes the same two links, and the `CLAUDE.md` it also writes there is harmless, because only Claude Code reads it. It refuses when a real file or directory is already at `AGENTS.md` or `dpmedeiros-llm-harness`, so move an existing `AGENTS.md` aside first. If the harness reads its global instructions from a different file name, link `AGENTS.md` under that name too. The script's tests cover arbitrary directories, but it hasn't been tried with another harness.
@@ -47,19 +49,17 @@ claude plugin marketplace update agent-plugin-marketplace
 claude plugin update harness-gate@agent-plugin-marketplace
 ```
 
-- **Read the guide first.** An agent's first code edit is denied until it has read `CODE_STYLE.md`, `CLEAN_ARCHITECTURE.md` and the language's file under `code-style/` when one exists. The same gate covers editing a skill (`SKILL_AUTHORING.md`), dispatching a coding agent (`references/implementation.md`), running a code or security review skill (`CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md`) and leaving plan mode (the architectural reduction review).
+- **Read the guide first.** An agent's first code edit is denied until it has read `CODE_STYLE.md` and the applicable language guide. Architecture changes follow the detailed standard. The same gate covers editing a skill (`SKILL_AUTHORING.md`), dispatching a coding agent (`references/implementation.md`), and running a code or security review skill (`CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md`). The project’s design transition owns architectural critique.
 - **Delegate code edits.** The main thread gets a prompt before it edits a code file.
 - **No `javap`.** The Bash tool denies it and points at the sources-jar procedure.
-- **New scripts need tests.** `git commit` prompts when a new script is staged with no test file.
-- **Review heading.** After a review skill runs, the first final message that can carry its findings is blocked once if it has no line reading `## Clean code and architecture`, or, when the `engineering-writing` skill is installed, if the main thread hasn't invoked it since the review started. A heading quoted inside a fenced code block counts. A review running in the background is checked when it reports, not when it starts, and a review reported through `ReportFindings` is checked too.
+- **New scripts need tests.** `git commit` prompts when a recognized new script lacks an associated staged test. The hook checks script entry points and conventional test names. The test writer and actual test run establish behavior.
 
-Each gate checks that a read happened, not that the guide was followed. The hook fails open: an internal error allows the call and prints a warning. Known gaps:
+Read checks record access to a guide. The independent reviewer and its consumer own the findings and verdict. Human-facing reports follow the writing skill and retain the original reviewer’s attribution. The hook fails open: an internal error allows the call and prints a warning. Known gaps:
 
 - Edits made through Bash.
+- Typing `/code-review` in Claude Code starts a review without the `Skill` tool event. The reviewer must apply both review standards at that entry point.
 - `javap` hidden inside `bash -c` or `$(...)`, or placed after options such as `sudo -u root`.
 - The new-script check, when `git add` runs in the same command as `git commit` or the commit runs in another directory.
-- A typed `/code-review`, which gets the heading check but not the read check. Run in the background, it has no task id, so the check happens at the next final message instead of when the review reports.
-- A review that finishes or is interrupted during an unrelated turn. The next final message, whatever it covers, is checked once, and the review's own report may go unchecked.
 
 `python3 -I -m unittest discover -s tests -p '*_test.py'` runs the hook's tests. `sh tests/links_test.sh` checks that every relative link in the docs resolves, and `sh tests/links_checker_test.sh` tests that checker.
 
@@ -74,7 +74,7 @@ codex plugin marketplace add dpmedeiros/agent-plugin-marketplace --ref main
 codex plugin add harness-gate@agent-plugin-marketplace
 ```
 
-Start a new session and use `/hooks` to review and trust the Bash hook. If it does not appear, check that `harness-gate@agent-plugin-marketplace` is installed and that its displayed source ends in `hooks/codex/hooks.json`. If Codex marks the hook as changed after a plugin update, review the new definition before trusting it. [Codex hook trust](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)
+Start a new session. In Codex Desktop, select **Review hooks** in the composer or open **Settings → Hooks**. In the interactive CLI, use `/hooks`. Review the Bash hook there before trusting it. If it does not appear, check that `harness-gate@agent-plugin-marketplace` is installed and that its displayed source ends in `hooks/codex/hooks.json`. If Codex marks the hook as changed after a plugin update, review the new definition before trusting it. [Codex hook trust](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)
 
 The harness instructions and installed skills document guide reads, delegation, reviews, plan exit, and staged tests. The original Codex hook release deferred enforcement of those rules. The standalone Engineering Writing plugin supplies its own session-start hook. [Supported and deferred rules](codex-hook-plugin-plan.md#codex-01750-implementation-scope)
 

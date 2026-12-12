@@ -27,7 +27,7 @@ MOVED_HELPERS = ("is_skill_file", "guide_path", "language_guides")
 SKILL_FILES = (SKILL_FILE, LOOSE_SKILL_FILE, SKILL_REFERENCE_FILE, SKILL_SCRIPT_FILE)
 NON_SKILL_FILES = (SKILLS_INDEX_FILE, MARKDOWN_FILE, JAVA_FILE)
 
-CODE_GUIDES = ("CODE_STYLE.md", "CLEAN_ARCHITECTURE.md")
+CODE_GUIDES = ("CODE_STYLE.md",)
 SKILL_AUTHORING_GUIDE = "SKILL_AUTHORING.md"
 
 CODE_EXTENSIONS = (
@@ -66,20 +66,9 @@ class EditGateTest(support.GateTestCase):
 
         # Then
         self.assert_denied_naming(decision, *self.docs_paths(*CODE_GUIDES))
+        self.assert_reason_omits(decision, self.docs_path("CLEAN_ARCHITECTURE.md"))
 
-    def test_given_a_main_thread_code_edit_when_only_code_style_was_read_then_deny_names_only_the_missing_guide(self):
-        # Given
-        reads = self.docs_reads("CODE_STYLE.md")
-        event = support.pre_edit(JAVA_FILE)
-
-        # When
-        decision = self.decide_read(event, after=reads)
-
-        # Then
-        self.assert_denied_naming(decision, self.docs_path("CLEAN_ARCHITECTURE.md"))
-        self.assert_reason_omits(decision, self.docs_path("CODE_STYLE.md"))
-
-    def test_given_a_main_thread_code_edit_when_both_guides_were_read_then_it_asks_to_delegate(self):
+    def test_given_a_main_thread_code_edit_when_code_style_was_read_then_it_asks_to_delegate(self):
         # Given
         reads = self.docs_reads(*CODE_GUIDES)
         event = support.pre_edit(JAVA_FILE)
@@ -90,7 +79,7 @@ class EditGateTest(support.GateTestCase):
         # Then
         self.assert_decision(decision, "ask")
 
-    def test_given_an_empty_agent_id_when_both_guides_were_read_then_the_edit_is_treated_as_main_thread(self):
+    def test_given_an_empty_agent_id_when_code_style_was_read_then_the_edit_is_treated_as_main_thread(self):
         # Given
         reads = self.docs_reads(*CODE_GUIDES, actor=support.EMPTY_AGENT_ID)
         event = support.pre_edit(JAVA_FILE, actor=support.EMPTY_AGENT_ID)
@@ -101,7 +90,7 @@ class EditGateTest(support.GateTestCase):
         # Then
         self.assert_decision(decision, "ask")
 
-    def test_given_a_subagent_code_edit_when_no_guide_was_read_then_it_is_denied_naming_both_guides(self):
+    def test_given_a_subagent_code_edit_when_no_guide_was_read_then_it_is_denied_naming_code_style(self):
         # Given
         event = support.pre_edit(JAVA_FILE, actor=support.SUBAGENT)
 
@@ -111,7 +100,7 @@ class EditGateTest(support.GateTestCase):
         # Then
         self.assert_denied_naming(decision, *self.docs_paths(*CODE_GUIDES))
 
-    def test_given_a_subagent_code_edit_when_both_guides_were_read_then_it_is_allowed(self):
+    def test_given_a_subagent_code_edit_when_code_style_was_read_then_it_is_allowed(self):
         # Given
         reads = self.docs_reads(*CODE_GUIDES, actor=support.SUBAGENT)
         event = support.pre_edit(JAVA_FILE, actor=support.SUBAGENT)
@@ -122,7 +111,7 @@ class EditGateTest(support.GateTestCase):
         # Then
         self.assertIsNone(decision)
 
-    def test_given_a_forked_agent_code_edit_when_both_guides_were_read_then_it_is_allowed_without_asking(self):
+    def test_given_a_forked_agent_code_edit_when_code_style_was_read_then_it_is_allowed_without_asking(self):
         # Given
         reads = self.docs_reads(*CODE_GUIDES, actor=support.FORK)
         event = support.pre_edit(JAVA_FILE, actor=support.FORK)
@@ -231,7 +220,7 @@ class EditGateTest(support.GateTestCase):
         self.assert_denied_naming(decision, self.docs_path("code-style/python.md"))
         self.assert_reason_omits(decision, *self.docs_paths(*CODE_GUIDES))
 
-    def test_given_a_python_guide_exists_when_a_subagent_reads_all_three_then_the_python_edit_is_allowed(self):
+    def test_given_a_python_guide_exists_when_a_subagent_reads_code_style_and_the_python_guide_then_the_python_edit_is_allowed(self):
         # Given
         self.add_docs_file("code-style/python.md")
         reads = self.docs_reads(*CODE_GUIDES, "code-style/python.md", actor=support.SUBAGENT)
@@ -254,7 +243,7 @@ class EditGateTest(support.GateTestCase):
         self.assert_denied_naming(decision, *self.docs_paths(*CODE_GUIDES))
         self.assert_reason_omits(decision, self.docs_path("code-style/python.md"))
 
-    def test_given_no_python_guide_exists_when_a_subagent_reads_the_two_guides_then_the_python_edit_is_allowed(self):
+    def test_given_no_python_guide_exists_when_a_subagent_reads_code_style_then_the_python_edit_is_allowed(self):
         # Given
         reads = self.docs_reads(*CODE_GUIDES, actor=support.SUBAGENT)
         event = support.pre_edit(PYTHON_FILE, actor=support.SUBAGENT)
@@ -311,8 +300,8 @@ class NotebookEditTest(support.GateTestCase):
         for relative in self.language_guide_files():
             self.add_docs_file(relative)
 
-    def test_given_a_notebook_edit_on_the_main_thread_when_the_guides_were_read_then_it_asks_to_delegate(self):
-        # Given every language guide exists but only the two general guides were read
+    def test_given_a_notebook_edit_on_the_main_thread_when_code_style_was_read_then_it_asks_to_delegate(self):
+        # Given every language guide exists but only the code style guide was read
         self.add_language_guides()
         reads = self.docs_reads(*CODE_GUIDES)
         event = support.pre_edit(NOTEBOOK_PATH, tool_name="NotebookEdit")
@@ -323,7 +312,7 @@ class NotebookEditTest(support.GateTestCase):
         # Then
         self.assert_decision(decision, "ask")
 
-    def test_given_a_notebook_edit_by_a_subagent_when_no_guide_was_read_then_it_is_denied_naming_both_guides(self):
+    def test_given_a_notebook_edit_by_a_subagent_when_no_guide_was_read_then_it_is_denied_naming_code_style(self):
         # Given every language guide exists and none was read
         self.add_language_guides()
         event = support.pre_edit(NOTEBOOK_PATH, tool_name="NotebookEdit", actor=support.SUBAGENT)
@@ -335,8 +324,8 @@ class NotebookEditTest(support.GateTestCase):
         self.assert_denied_naming(decision, *self.docs_paths(*CODE_GUIDES))
         self.assert_reason_omits(decision, *self.docs_paths(*self.language_guide_files()))
 
-    def test_given_a_notebook_edit_by_a_subagent_when_the_guides_were_read_then_it_is_allowed(self):
-        # Given every language guide exists but only the two general guides were read
+    def test_given_a_notebook_edit_by_a_subagent_when_code_style_was_read_then_it_is_allowed(self):
+        # Given every language guide exists but only the code style guide was read
         self.add_language_guides()
         reads = self.docs_reads(*CODE_GUIDES, actor=support.SUBAGENT)
         event = support.pre_edit(NOTEBOOK_PATH, tool_name="NotebookEdit", actor=support.SUBAGENT)

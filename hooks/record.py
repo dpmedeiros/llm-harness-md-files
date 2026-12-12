@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Record: a PostToolUse and UserPromptExpansion hook that appends what an agent did to the ledger.
-
-It logs each Read and each Skill call or typed slash command, so `read_gate.py` and `review_heading.py` can check them
-later. It never decides anything and prints nothing, except a visible warning when it fails. The ledger is a
-discipline aid, not a security control, so any internal error prints a warning and exits 0.
-"""
+"""Record completed Read calls for the pre-tool guide checks."""
 import os
 import sys
 

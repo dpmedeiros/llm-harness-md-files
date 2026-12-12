@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Read gate: a PreToolUse hook that checks the harness guides were read before the work they govern (rules 1 to 6).
+"""Read gate: a PreToolUse hook that checks the harness guides were read before the work they govern (rules 1 to 5).
 
-The ledger that `record.py` writes holds what the calling agent has read and which skills it has called. This hook
-denies an edit, an agent dispatch, a review skill call or a plan exit until the guides that govern it were read, and
+The ledger that `record.py` writes holds what the calling agent has read. This hook
+denies an edit, an agent dispatch or a review skill call until the guides that govern it were read, and
 asks the main thread to delegate a code edit. Every gate is a proxy: it proves a file was read or a path matched, not
 that a guide was followed. The checks are discipline aids, not security controls, so any internal error allows the
 call and prints a visible warning.
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
 from gate_rules import DOCS_DIR_NAME, extension_of, is_code_file, is_review_skill  # noqa: E402
 from hook_io import ASK, DENY, Decision, pre_tool_use_output, run_hook  # noqa: E402
-from ledger_state import is_main_thread, reduction_review_done, state_from_entries, was_read  # noqa: E402
+from ledger_state import is_main_thread, state_from_entries, was_read  # noqa: E402
 from ledger_store import default_ledger_root, effective_entries  # noqa: E402
 
 EDIT_PATH_FIELDS = {
@@ -43,19 +43,17 @@ LANGUAGE_STEMS = {
 SKILL_FILE_NAME = "SKILL.md"
 SKILLS_DIRECTORY = "skills"
 
-CODE_EDIT_GUIDES = ("CODE_STYLE.md", "CLEAN_ARCHITECTURE.md")
+CODE_EDIT_GUIDES = ("CODE_STYLE.md",)
 SKILL_EDIT_GUIDES = ("SKILL_AUTHORING.md",)
 AGENT_DISPATCH_GUIDES = ("references/implementation.md",)
 REVIEW_GUIDES = ("CLEAN_CODE.md", "CLEAN_ARCHITECTURE.md")
 
-READ_ONLY_AGENT_TYPES = frozenset(["Explore", "Plan", "claude-code-guide", "statusline-setup", "web-fetch"])
+NON_CODING_AGENT_TYPES = frozenset([
+    "Explore", "Plan", "claude-code-guide", "statusline-setup", "web-fetch", "agile-workflow:administrative-agent",
+])
 
 DELEGATE_REASON = (
     "Code edits belong to an implementation agent. Delegate this edit instead of making it from the main thread."
-)
-PLAN_EXIT_REASON = (
-    "Run the architectural-reduction-review skill (or read its SKILL.md) before presenting the plan, "
-    "then call ExitPlanMode again."
 )
 
 
@@ -124,38 +122,30 @@ def decide_edit(event, state, docs_root):
 
 
 def decide_agent_dispatch(event, state, docs_root):
-    """Rule 4: every agent type except the read-only ones can write code."""
+    """Rule 4: require the coding procedure unless the named role is known to perform non-coding work."""
     subagent_type = (event.get("tool_input") or {}).get("subagent_type")
-    if subagent_type in READ_ONLY_AGENT_TYPES:
+    if subagent_type in NON_CODING_AGENT_TYPES:
         return None
     return deny_unread(state, docs_root, AGENT_DISPATCH_GUIDES, "dispatching an agent that can write code")
 
 
 def decide_review_skill(event, state, docs_root):
-    """Rule 5. The standards-review exemption applies to the stop rule only."""
+    """Rule 5: require the review guides before a code or security review."""
     name = (event.get("tool_input") or {}).get("skill") or ""
     if not is_review_skill(name):
         return None
     return deny_unread(state, docs_root, REVIEW_GUIDES, "running a review")
 
 
-def decide_plan_exit(event, state, docs_root):
-    """Rule 6. Takes the arguments every decider takes; only `state` matters."""
-    if reduction_review_done(state):
-        return None
-    return Decision(DENY, PLAN_EXIT_REASON)
-
-
 DECIDER_BY_TOOL = {
     **dict.fromkeys(EDIT_PATH_FIELDS, decide_edit),
     "Agent": decide_agent_dispatch,
     "Skill": decide_review_skill,
-    "ExitPlanMode": decide_plan_exit,
 }
 
 
 def decide_read_gate(event, state, docs_root):
-    """A Decision for an edit, agent, Skill or ExitPlanMode event, or None for no opinion. `state` holds the reads."""
+    """A Decision for an edit, agent or Skill event, or None for no opinion. `state` holds the reads."""
     decider = DECIDER_BY_TOOL.get(event.get("tool_name"))
     if decider is None:
         return None

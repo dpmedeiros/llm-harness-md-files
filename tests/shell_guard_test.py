@@ -1,5 +1,8 @@
 """Tests for `shell_guard`: the javap rule, the git commit rule and `handle_shell_guard`, which needs no ledger."""
 import os
+from pathlib import Path
+import runpy
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,8 +13,9 @@ if TESTS_DIR not in sys.path:
     sys.path.insert(0, TESTS_DIR)
 
 import gate_test_support as support  # noqa: E402
+from hooks_registration_test import load_config, registrations_of  # noqa: E402
 
-ADDED_SCRIPT = ("A", "src/app.py")
+ADDED_SCRIPT = ("A", "scripts/app.py")
 MODIFIED_NOTES = ("M", "docs/notes.md")
 JAVA_FILE = "/work/project/src/Service.java"
 
@@ -74,17 +78,12 @@ NOT_COMMIT_COMMANDS = (
     "grep commit notes.txt",
 )
 
-STAGED_TEST_FILES = (
-    ("A", "tests/app_check.py"),
-    ("A", "test/app_check.py"),
-    ("M", "tests/app_check.py"),
-    ("A", "src/test_app.py"),
-    ("A", "src/app_test.py"),
-    ("A", "src/app.test.js"),
-    ("A", "src/app.spec.ts"),
-    ("A", "src/AppTest.java"),
-    ("A", "src/AppTests.java"),
-    ("M", "src/AppTest.java"),
+MATCHING_TEST_FILES = (
+    ("A", "tests/test_app.py"),
+    ("M", "tests/test_app.py"),
+    ("A", "test/app_test.py"),
+    ("A", "scripts/test_app.py"),
+    ("A", "scripts/app_test.py"),
 )
 
 STAGED_ADDED_TEST_FILES_ONLY = (
@@ -107,9 +106,9 @@ NON_CODE_ADDITIONS = (
 )
 
 TEST_LOOKALIKE_SCRIPTS = (
-    ("A", "src/testament.py"),
-    ("A", "src/protests/run.sh"),
-    ("A", "src/tester/run.sh"),
+    ("A", "scripts/testament.py"),
+    ("A", "scripts/protests/run.sh"),
+    ("A", "scripts/tester/run.sh"),
 )
 
 
@@ -163,8 +162,8 @@ class GitCommitRuleTest(support.GateTestCase):
                 # Then
                 self.assert_decision(decision, "ask")
 
-    def test_given_a_staged_new_script_and_a_staged_test_file_when_committing_then_there_is_no_opinion(self):
-        for test_file in STAGED_TEST_FILES:
+    def test_given_a_staged_new_script_and_a_matching_staged_test_when_committing_then_there_is_no_opinion(self):
+        for test_file in MATCHING_TEST_FILES:
             with self.subTest(test_file=test_file):
                 # Given
                 event = support.pre_bash('git commit -m "msg"')
@@ -174,6 +173,75 @@ class GitCommitRuleTest(support.GateTestCase):
 
                 # Then
                 self.assertIsNone(decision)
+
+    def test_given_uncovered_scripts_when_another_script_has_a_matching_test_then_it_still_asks(self):
+        # Given
+        event = support.pre_bash("git commit")
+        staged = [ADDED_SCRIPT, ("A", "scripts/summarize.py"), ("A", "tests/test_app.py")]
+
+        # When
+        decision = self.decide_shell(event, staged=staged)
+
+        # Then
+        self.assert_decision(decision, "ask")
+        self.assertIn("scripts/summarize.py", decision.reason)
+
+    def test_given_a_staged_library_or_unclassified_file_when_committing_then_there_is_no_opinion(self):
+        for path in ("src/ids.rs", "src/calculations.py", "docs/run", "scripts/README.md"):
+            with self.subTest(path=path):
+                # Given
+                event = support.pre_bash("git commit")
+
+                # When
+                decision = self.decide_shell(event, staged=[("A", path)])
+
+                # Then
+                self.assertIsNone(decision)
+
+    def test_given_another_packages_same_named_test_when_committing_a_script_then_the_hook_names_the_script(self):
+        for prefix in ("", "packages/"):
+            with self.subTest(prefix=prefix):
+                # Given only the test in package a changed, while package b adds its own deploy script.
+                script = prefix + "b/scripts/deploy.sh"
+                staged = [("A", script), ("M", prefix + "a/tests/test_deploy.py")]
+                event = support.pre_bash("git commit")
+
+                # When
+                output = self.handle_shell(event, staged)
+
+                # Then
+                self.assert_pre_tool_use_output(output, "ask")
+                self.assertIn(script, output["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_given_a_matching_test_in_the_same_package_when_committing_then_its_script_is_covered(self):
+        for script, test in (
+            ("scripts/deploy.sh", "tests/unit/deploy.py"),
+            ("b/scripts/deploy.sh", "b/tests/test_deploy.py"),
+            ("scripts/b/deploy.sh", "tests/b/test_deploy.py"),
+        ):
+            with self.subTest(test=test):
+                # Given the conventional test directory and scripts directory belong to the same package.
+                event = support.pre_bash("git commit")
+                staged = [("A", script), ("A", test)]
+
+                # When
+                output = self.handle_shell(event, staged)
+
+                # Then
+                self.assertIsNone(output)
+
+    def test_given_mirrored_package_trees_when_only_the_sibling_test_changes_then_the_new_script_still_prompts(self):
+        # Given the new script belongs to a, while a test for the existing b script changed.
+        script = "scripts/a/deploy.sh"
+        staged = [("A", script), ("M", "tests/b/test_deploy.py")]
+        event = support.pre_bash("git commit")
+
+        # When
+        output = self.handle_shell(event, staged)
+
+        # Then
+        self.assert_pre_tool_use_output(output, "ask")
+        self.assertIn(script, output["hookSpecificOutput"]["permissionDecisionReason"])
 
     def test_given_only_added_test_files_when_committing_then_they_are_not_treated_as_scripts(self):
         for staged_file in STAGED_ADDED_TEST_FILES_ONLY:
@@ -192,7 +260,7 @@ class GitCommitRuleTest(support.GateTestCase):
         event = support.pre_bash('git commit -m "msg"')
 
         # When
-        decision = self.decide_shell(event, staged=[("M", "src/app.py")])
+        decision = self.decide_shell(event, staged=[("M", "scripts/app.py")])
 
         # Then
         self.assertIsNone(decision)
@@ -263,6 +331,90 @@ class GitCommitRuleTest(support.GateTestCase):
 
         # Then
         self.assert_decision(decision, "ask")
+
+
+class StagedExecutableTest(support.ScriptTestCase):
+    def test_given_a_staged_executable_script_when_its_worktree_copy_is_gone_then_the_commit_hook_asks(self):
+        # Given a new extensionless executable script in the index alone.
+        subprocess.run(["git", "init", "-q", self.workdir], check=True)
+        script = Path(self.workdir) / "refresh"
+        script.write_text("#!/bin/sh\necho refreshed\n", encoding="utf-8")
+        script.chmod(0o755)
+        subprocess.run(["git", "add", "--", script.name], cwd=self.workdir, check=True)
+        script.unlink()
+        event = support.pre_bash("git commit")
+        event["cwd"] = self.workdir
+
+        for setting in ("false", "true"):
+            with self.subTest(grep_column=setting):
+                subprocess.run(["git", "config", "grep.column", setting], cwd=self.workdir, check=True)
+
+                # When
+                result = self.run_script_on("shell_guard.py", event)
+
+                # Then
+                self.assertTrue(result.stdout.strip(), "the commit hook did not flag the staged executable script")
+                output = self.output_of(result)
+                self.assert_pre_tool_use_output(output, "ask")
+                self.assertIn(script.name, output["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_given_a_probe_timeout_when_checking_a_mixed_index_then_it_warns_and_asks_about_the_known_script(self):
+        # Given a real index with an extensionless executable and an independently recognizable shell script.
+        root = Path(self.workdir)
+        subprocess.run(["git", "init", "-q", root], check=True)
+        (root / "build-tool").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (root / "build-tool").chmod(0o755)
+        (root / "deploy.sh").write_text("echo deploy\n", encoding="utf-8")
+        subprocess.run(["git", "add", "--", "build-tool", "deploy.sh"], cwd=root, check=True)
+        event = support.pre_bash("git commit")
+        event["cwd"] = self.workdir
+        shell_guard = support.load_module("shell_guard")
+
+        # When reading only the executable's staged content times out.
+        timeout = subprocess.TimeoutExpired("git grep", 5)
+        with mock.patch.object(shell_guard, "staged_shebang", side_effect=timeout):
+            output = shell_guard.handle_with_git_lookup(event)
+
+        # Then the user sees both the known script and the incomplete lookup.
+        self.assertIsNotNone(output, "the timeout suppressed the known script and the lookup warning")
+        decision = output["hookSpecificOutput"]
+        self.assertEqual("ask", decision["permissionDecision"])
+        self.assertIn("deploy.sh", decision["permissionDecisionReason"])
+        message = decision["permissionDecisionReason"] + " " + output.get("systemMessage", "")
+        self.assertRegex(message, r"(?i)timed out|timeout|could not|couldn't|unable|failed")
+
+    def test_given_slow_staged_reads_when_checking_a_commit_then_its_known_decision_fits_the_hook_deadline(self):
+        # Given four executable reads that each consume their full requested timeout; no process waits in this test.
+        index = b"".join(b":000000 100755 0000000 abcdef1 A\0" + name + b"\0"
+                         for name in (b"build-a", b"build-b", b"build-c", b"build-d"))
+        index += b":000000 100644 0000000 abcdef1 A\0deploy.sh\0"
+        elapsed = 0.0
+
+        def now():
+            return elapsed
+
+        def slow_git(command, *, timeout, **kwargs):
+            nonlocal elapsed
+            if "diff" in command:
+                elapsed += 1.0
+                return subprocess.CompletedProcess(command, 0, stdout=index)
+            elapsed += timeout
+            raise subprocess.TimeoutExpired(command, timeout)
+
+        event = support.pre_bash("git commit")
+        configured = next(route.timeout for route in registrations_of(load_config()) if route.matcher == "Bash")
+
+        # When the real hook decision uses the simulated clock for the entire index inspection.
+        with mock.patch("time.monotonic", side_effect=now), mock.patch.object(subprocess, "run", side_effect=slow_git):
+            hook = runpy.run_path(support.script_path("shell_guard.py"))
+            output = hook["handle_with_git_lookup"](event)
+
+        # Then it leaves time to emit the decision and explains which inspection was incomplete.
+        self.assertLess(elapsed, configured, "the host would stop the hook before it could return its decision")
+        decision = output["hookSpecificOutput"]
+        self.assertEqual("ask", decision["permissionDecision"])
+        self.assertIn("deploy.sh", decision["permissionDecisionReason"])
+        self.assertTrue(output["systemMessage"])
 
 
 class LineContinuationTest(support.GateTestCase):

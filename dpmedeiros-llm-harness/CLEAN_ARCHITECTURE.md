@@ -39,7 +39,7 @@ business rule. Until then, keep the code together, so a later split stays cheap.
 
 ## Tests
 
-- Test business rules directly, not through the UI or a framework, and structure the code so you
-  can.
+- Test business rules directly. For an observable command or interface contract, also exercise it
+  at the entry point where its effects occur.
 - Keep hard-to-test code, such as views and I/O adapters, thin. Move its logic into units you can
   test.

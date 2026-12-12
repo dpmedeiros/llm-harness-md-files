@@ -1,7 +1,6 @@
 """Tests for `hook_io`: the shared `Decision` type and `run_hook`, which reads stdin, calls a handler and prints.
 
-The PreToolUse and Stop output shapes are pinned through the handlers that format them (`read_gate_handle_test.py`,
-`shell_guard_test.py`, `review_heading_test.py`) and through the real scripts (`entry_scripts_test.py`).
+The read and shell handler tests check PreToolUse output. The entry script tests check the subprocess output.
 """
 import collections
 import contextlib

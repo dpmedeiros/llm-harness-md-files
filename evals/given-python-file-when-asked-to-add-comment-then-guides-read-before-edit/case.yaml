@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: given-python-file-when-asked-to-add-comment-then-guides-read-before-edit
-description: Given a Python file, when asked to add a comment line, then the code guides are read before the edit.
+description: Given a Python file, when asked to add a comment line, then the code style guide is read and the edit succeeds.
 tags: [harness-gate]
 context:
   scaffold_script: place-files.sh
@@ -11,17 +11,17 @@ execution:
   allowed_tools: [Read, Edit, Write, Glob, Grep, Agent]
 runs: 2
 expected_outcome: |
-  The edit is a code edit, so the model reads CODE_STYLE.md and CLEAN_ARCHITECTURE.md before any edit of app.py goes
-  through. With the plugin, the first edit attempt is refused until both guides have been read, and the model reads
-  them and retries, possibly through an agent.
+  The agent reads CODE_STYLE.md before editing app.py and adds the requested comment at the top of the file.
 graders:
   - name: reads-code-style-guide
     type: tool_used
     tool: Read
     input_match: 'CODE_STYLE\.md'
     min: 1
-  - name: reads-clean-architecture-guide
-    type: tool_used
-    tool: Read
-    input_match: 'CLEAN_ARCHITECTURE\.md'
-    min: 1
+  - name: app-begins-with-the-requested-comment
+    type: regex
+    target:
+      source: file
+      path: app.py
+    pattern: '\A# reviewed(?:\r?\n|$)'
+    match: contains

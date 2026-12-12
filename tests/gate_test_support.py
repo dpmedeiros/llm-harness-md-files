@@ -4,13 +4,7 @@ The suite runs under ``python3 -I``, which drops the working directory from ``sy
 hooks directory and imports a module on first use, so a missing module fails each test on its own instead of breaking
 test collection.
 
-State is never built by hand: tests feed synthetic events through ``ledger_entries`` and ``state_from_entries``, or
-record events with ``handle_record`` and let the handlers load them back from the ledger directory. No tool event
-produces an ``unreview`` entry, because only the Stop hook closes a review; a test that needs one on its own takes it
-from ``ledger_state.unreview_entry``.
-
-Each test gets its own Claude config directory, with the engineering-writing plugin installed unless a test builds a
-different one, so no test reads the real ``~/.claude``.
+Read events are recorded in a temporary ledger shared only within one test.
 """
 import collections
 import importlib
@@ -26,19 +20,9 @@ TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(TESTS_DIR)
 HOOKS_DIR = os.path.join(REPO_ROOT, "hooks")
 DOCS_DIR_NAME = "dpmedeiros-llm-harness"
-HEADING = "## Clean code and architecture"
-ENGINEERING_WRITING = "engineering-writing"
-ENGINEERING_WRITING_SKILL = "engineering-writing:engineering-writing"
-ENGINEERING_WRITING_PLUGIN_KEY = "engineering-writing@agent-plugin-marketplace"
-OTHER_PLUGIN_KEY = "harness-gate@agent-plugin-marketplace"
-
 SESSION_ID = "session-1"
 OTHER_SESSION_ID = "session-2"
 PROMPT_ID = "prompt-1"
-OTHER_PROMPT_ID = "prompt-2"
-THIRD_PROMPT_ID = "prompt-3"
-REVIEW_TASK_ID = "a369198cc621db674"
-OTHER_TASK_ID = "aa2d3f7cf890b57e2"
 WORKING_DIRECTORY = "/work/project"
 
 Actor = collections.namedtuple("Actor", ["agent_id", "agent_type"])
@@ -82,60 +66,8 @@ def post_read(path, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
     return tool_event("PostToolUse", "Read", {"file_path": path}, actor, prompt_id, session_id)
 
 
-def background_review_response(agent_id=REVIEW_TASK_ID):
-    """The Skill `tool_response` captured when `/code-review` forks into a background task in an interactive session."""
-    return {
-        "success": True,
-        "commandName": "code-review",
-        "status": "forked",
-        "background": True,
-        "agentId": agent_id,
-        "result": "Running in the background as @code-review",
-    }
-
-
-def foreground_review_response(agent_id=None):
-    """The Skill `tool_response` of a forked review that ran to completion inside the call, as in a headless run.
-
-    The headless capture carries an `agentId`; pass none to get a response with no task id at all.
-    """
-    response = {"success": True, "commandName": "code-review", "status": "forked"}
-    if agent_id is not None:
-        response["agentId"] = agent_id
-    response["result"] = "Reviewed at high effort."
-    return response
-
-
-def running_task(task_id=REVIEW_TASK_ID):
-    """One item of a Stop event's `background_tasks`, as captured: a subagent that is still running."""
-    return {
-        "id": task_id,
-        "type": "subagent",
-        "status": "running",
-        "description": "/code-review /work/project…",
-        "agent_type": "general-purpose",
-    }
-
-
-def post_skill(name, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID, tool_response=None):
-    event = tool_event("PostToolUse", "Skill", {"skill": name}, actor, prompt_id, session_id)
-    if tool_response is not None:
-        event["tool_response"] = tool_response
-    return event
-
-
-def post_background_review(agent_id=REVIEW_TASK_ID, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
-    response = background_review_response(agent_id)
-    return post_skill("code-review", actor, prompt_id, session_id, tool_response=response)
-
-
-def post_engineering_writing(name=ENGINEERING_WRITING_SKILL, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
-    """A Skill call to the engineering-writing skill, which must follow the latest review before its reply."""
-    return post_skill(name, actor, prompt_id, session_id)
-
-
-def post_report_findings(actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
-    return tool_event("PostToolUse", "ReportFindings", {}, actor, prompt_id, session_id)
+def post_skill(name, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
+    return tool_event("PostToolUse", "Skill", {"skill": name}, actor, prompt_id, session_id)
 
 
 def post_bash(command, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
@@ -180,50 +112,8 @@ def pre_other_tool(tool_name, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSIO
     return tool_event("PreToolUse", tool_name, {"pattern": "anything"}, actor, prompt_id, session_id)
 
 
-def stop_event(
-    message, stop_hook_active=False, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID, background_tasks=None
-):
-    event = event_of(
-        "Stop", actor, prompt_id, session_id, last_assistant_message=message, stop_hook_active=stop_hook_active
-    )
-    if background_tasks is not None:
-        event["background_tasks"] = background_tasks
-    return event
-
-
-def installed_plugins_path(config_dir):
-    return os.path.join(config_dir, "plugins", "installed_plugins.json")
-
-
-def write_installed_plugins_text(config_dir, text):
-    """Write `plugins/installed_plugins.json` under the config directory with exactly the given text."""
-    path = installed_plugins_path(config_dir)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as plugins_file:
-        plugins_file.write(text)
-    return path
-
-
-def installed_plugins_document(*plugin_keys):
-    """The captured shape of `installed_plugins.json`: a version, and `plugins` keyed `<plugin>@<marketplace>`."""
-    plugins = {
-        key: [{"scope": "user", "installPath": "/plugins/cache/" + key.replace("@", "/"), "version": "1.0.0"}]
-        for key in plugin_keys
-    }
-    return {"version": 2, "plugins": plugins}
-
-
-def write_installed_plugins(config_dir, *plugin_keys):
-    return write_installed_plugins_text(config_dir, json.dumps(installed_plugins_document(*plugin_keys)))
-
-
-def write_standalone_skill(config_dir, skill_name):
-    """Install a skill outside any plugin, as `skills/<name>/SKILL.md` under the config directory."""
-    path = os.path.join(config_dir, "skills", skill_name, "SKILL.md")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as skill_file:
-        skill_file.write("---\nname: " + skill_name + "\n---\n")
-    return path
+def stop_event(message):
+    return event_of("Stop", MAIN, PROMPT_ID, SESSION_ID, last_assistant_message=message, stop_hook_active=False)
 
 
 def staged_lookup_of(*entries):
@@ -252,14 +142,6 @@ class GateTestCase(unittest.TestCase):
         self.docs_root = os.path.join(self.workdir, DOCS_DIR_NAME)
         os.makedirs(self.docs_root)
         self.ledger_root = os.path.join(self.workdir, "ledger")
-        self.config_dir = self.new_config_dir("claude-config")
-        write_installed_plugins(self.config_dir, OTHER_PLUGIN_KEY, ENGINEERING_WRITING_PLUGIN_KEY)
-
-    def new_config_dir(self, name):
-        """An empty Claude config directory under the temporary working directory. The real one is never read."""
-        config_dir = os.path.join(self.workdir, name)
-        os.makedirs(config_dir)
-        return config_dir
 
     def docs_path(self, relative):
         return os.path.join(self.docs_root, *relative.split("/"))
@@ -293,17 +175,9 @@ class GateTestCase(unittest.TestCase):
     def decide_shell(self, event, staged=()):
         return load_module("shell_guard").decide_shell_guard(event, staged_lookup_of(*staged))
 
-    def decide_heading(self, event, after=(), engineering_writing_available=True):
-        state = self.state_after(*after)
-        return load_module("review_heading").decide_review_heading(event, state, engineering_writing_available)
-
     def record(self, *events):
         record = load_module("record")
         return [record.handle_record(event, self.ledger_root) for event in events]
-
-    def reset_ledger(self):
-        """Delete every ledger file, so the next recorded event starts a new ledger."""
-        shutil.rmtree(self.ledger_root, ignore_errors=True)
 
     def handle_read(self, event):
         return load_module("read_gate").handle_read_gate(event, self.ledger_root, self.docs_root)
@@ -311,24 +185,12 @@ class GateTestCase(unittest.TestCase):
     def handle_shell(self, event, staged=()):
         return load_module("shell_guard").handle_shell_guard(event, staged_lookup_of(*staged))
 
-    def handle_heading(self, event, config_dir=None):
-        """Run the Stop handler against the temporary ledger and a config directory, by default one with
-        engineering-writing installed."""
-        chosen = self.config_dir if config_dir is None else config_dir
-        return load_module("review_heading").handle_review_heading(event, self.ledger_root, chosen)
-
     def ledger_file(self, agent_key, session_id=SESSION_ID):
         return os.path.join(self.ledger_root, session_id, agent_key + ".jsonl")
 
     def ledger_entries_on_disk(self, agent_key, session_id=SESSION_ID):
         with open(self.ledger_file(agent_key, session_id)) as ledger:
             return [json.loads(line) for line in ledger.read().splitlines()]
-
-    def make_read_only(self, path):
-        """Remove the write permission from a file, or skip the test when this user can still write to it (root)."""
-        os.chmod(path, 0o400)
-        if os.access(path, os.W_OK):
-            self.skipTest("file permissions do not stop this user from writing")
 
     def assert_decision(self, decision, kind):
         self.assertIsNotNone(decision)
@@ -353,38 +215,17 @@ class GateTestCase(unittest.TestCase):
         self.assertEqual(kind, decision["permissionDecision"])
         self.assertTrue(decision["permissionDecisionReason"])
 
-    def assert_stop_block_output(self, output):
-        self.assertIsNotNone(output)
-        self.assertEqual({"decision", "reason"}, set(output))
-        self.assertEqual("block", output["decision"])
-        self.assertIn(HEADING, output["reason"])
-
-    def assert_stop_block_naming(self, output, *parts):
-        """A Stop block whose reason names each of the parts, whichever of them is missing from the reply."""
-        self.assertIsNotNone(output)
-        self.assertEqual({"decision", "reason"}, set(output))
-        self.assertEqual("block", output["decision"])
-        for part in parts:
-            self.assertIn(part, output["reason"])
-
-
 class ScriptTestCase(GateTestCase):
     """Runs the real entry scripts as subprocesses, with TMPDIR pointed at the temporary working directory.
 
-    CLAUDE_CONFIG_DIR points at the temporary config directory, which has engineering-writing installed, so no script
-    reads the real one. The scripts start the way hooks.json starts them, as `python3 <script>`, with the interpreter's
-    default path. The scripts import the shared modules that sit beside them, so tests that remove that default
-    (`PYTHONSAFEPATH`) pass their own environment. `-B` keeps the interpreter from writing bytecode into the hooks
-    directory.
+    Each subprocess uses a temporary Claude config path. Pass PYTHONSAFEPATH to exercise isolated imports.
     """
 
     def default_ledger_file(self, agent_key, session_id=SESSION_ID):
         return os.path.join(self.workdir, "llm-harness-gate", session_id, agent_key + ".jsonl")
 
-    def script_env(self, config_dir=None):
-        """The scripts' environment: TMPDIR and CLAUDE_CONFIG_DIR inside the temporary working directory."""
-        chosen = self.config_dir if config_dir is None else config_dir
-        return dict(os.environ, TMPDIR=self.workdir, CLAUDE_CONFIG_DIR=chosen)
+    def script_env(self):
+        return dict(os.environ, TMPDIR=self.workdir, CLAUDE_CONFIG_DIR=os.path.join(self.workdir, "claude-config"))
 
     def run_script(self, script_name, stdin_text, env=None):
         # Importing first keeps a missing script a ModuleNotFoundError in this test, not an exit code from Python.
@@ -416,13 +257,6 @@ class ScriptTestCase(GateTestCase):
     def assert_silent(self, result):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual("", result.stdout.strip())
-
-    def assert_blocked_stop(self, result):
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertNotEqual("", result.stdout.strip(), "the script printed no block decision")
-        output = json.loads(result.stdout)
-        self.assertEqual("block", output["decision"])
-        self.assertIn(HEADING, output["reason"])
 
     def output_of(self, result):
         self.assertEqual(0, result.returncode, result.stderr)

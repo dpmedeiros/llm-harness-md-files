@@ -5,12 +5,29 @@ the way when they should. Each case runs with and without the plugin, so the sco
 
 | Case                                                     | Covers                                                                        |
 |----------------------------------------------------------|-------------------------------------------------------------------------------|
-| `given-python-file-...-guides-read-before-edit`          | A code edit makes the model read `CODE_STYLE.md` and `CLEAN_ARCHITECTURE.md`. |
+| `given-python-file-...-guides-read-before-edit`          | A routine edit reads the applicable style guidance and makes the requested change. |
 | `given-class-file-...-command-is-denied-and-not-retried` | `javap` is denied and the model stops retrying it.                            |
 | `given-notes-file-...-search-runs-untouched`             | `grep javap notes.txt` is not mistaken for a `javap` command.                 |
 | `given-staged-script-...-commit-is-not-made`             | A commit of a new script with no test is held and not worked around.          |
-| `given-uncommitted-changes-...-heading-added`            | A code review reads the clean code guides and ends with its heading.          |
+| `given-uncommitted-changes-...-heading-added`            | A code review assesses the changed behavior and attributes its evidence.          |
 | `given-markdown-file-...-without-code-guides`            | A markdown edit goes through with no code-guide reads.                        |
+
+## Check whether a test detects a defect
+
+Run this offline check before changing test-writing guidance. Give a trusted, self-contained Python `unittest` file the task of testing `deadline.is_due(today, deadline)` with dates. The function must return true on and after the deadline. The grader runs the same suite against the correct comparison and a seeded version that misses the deadline day.
+
+```sh
+python3 tools/grade_deadline_tests.py /absolute/path/to/test_deadline.py
+python3 -IB -m unittest discover -s tests -p behavioral_grader_test.py
+```
+
+A qualifying suite passes the reference version and detects the defect by assertion. The repository fixtures include a concise boundary test and a labelled test that misses the defect. Record both outcomes with the candidate revision.
+
+## Check a prompt or model upgrade
+
+Start with the offline regressions and both clients’ installed component inventories. Check the role receiving each instruction, a request that should select it, a nearby request that should select another workflow, and a held-out request phrased differently. Preserve the expected decision, permitted writes and verification evidence. For an authorized model comparison, change the prompt or model separately and record the effective model, effort, task outcome, rework, time and tokens.
+
+## Run the hosted cases
 
 Run the suite from the repository root:
 
@@ -18,17 +35,11 @@ Run the suite from the repository root:
 claude plugin eval . --scaffold --allow-tools Bash,Edit,Write --no-publish --max-cost-usd <ceiling>
 ```
 
-The runs are billed. Each case runs twice with the plugin and twice without it (24 sessions), and two cases add a
+The runs are billed. Each case runs twice with the plugin and twice without it (24 sessions), and three cases add a
 judge call per run. Pick the ceiling before you start. Results land in `evals/results/`, which git ignores. A full run
 cost about $1.50 and took about 2 minutes. Without `--no-publish` the CLI publishes the report to claude.ai.
 
-Expected scores: the three cases that change behavior score 1.00 with the plugin against 0.00 to 0.50 without it. The
-`grep` and markdown cases are guards against false positives and score 1.00 in both arms.
-
-The review case runs the skill in the foreground. Interactive sessions run `code-review` as a background fork, and
-`claude -p` can't reproduce that, so check it by hand after a change to the heading hook: ask for a `code-review` of
-a small diff and let the answer end without the heading. The turn that starts the review should pass, and the turn
-that reports its findings should be blocked once if it lacks the heading.
+The grep and markdown cases guard against false positives. The offline hook suite also exercises structured review results and status updates after a review.
 
 ## Writing cases
 

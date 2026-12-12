@@ -1,6 +1,6 @@
 {
   "name": "harness-gate",
-  "version": "0.1.16",
+  "version": "0.1.23",
   "description": "Shared code review and Java dependency inspection skills with hooks for supported harness rules.",
   "author": {
     "name": "Daniel Medeiros"

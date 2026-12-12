@@ -13,17 +13,15 @@ import gate_test_support as support  # noqa: E402
 
 HOOKS_JSON = os.path.join(support.HOOKS_DIR, "hooks.json")
 COMMAND_TIMEOUT = 10
-READ_GATE_MATCHER = "Edit|Write|MultiEdit|NotebookEdit|Agent|Skill|ExitPlanMode"
+READ_GATE_MATCHER = "Edit|Write|MultiEdit|NotebookEdit|Agent|Skill"
 
 # (event, matcher or None for no matcher, script)
 EXPECTED_ROUTES = (
-    ("PostToolUse", "Read|Skill", "record.py"),
-    ("UserPromptExpansion", None, "record.py"),
+    ("PostToolUse", "Read", "record.py"),
     ("PreToolUse", READ_GATE_MATCHER, "read_gate.py"),
     ("PreToolUse", "Bash", "shell_guard.py"),
-    ("Stop", None, "review_heading.py"),
 )
-EXPECTED_SCRIPTS = ("record.py", "read_gate.py", "shell_guard.py", "review_heading.py")
+EXPECTED_SCRIPTS = ("record.py", "read_gate.py", "shell_guard.py")
 
 Registration = collections.namedtuple("Registration", ["event", "matcher", "type", "command", "timeout"])
 
@@ -75,7 +73,7 @@ def expected_registrations():
 
 
 class HooksRegistrationTest(unittest.TestCase):
-    def test_given_the_hook_config_when_read_then_it_registers_exactly_the_five_routes_with_the_exact_commands(self):
+    def test_given_the_hook_config_when_read_then_it_registers_exactly_the_three_routes_with_the_exact_commands(self):
         # Given
         config = load_config()
 
@@ -95,7 +93,7 @@ class HooksRegistrationTest(unittest.TestCase):
         # Then
         self.assertCountEqual(EXPECTED_ROUTES, routes)
 
-    def test_given_the_hook_config_when_read_then_no_hook_beyond_the_five_is_registered(self):
+    def test_given_the_hook_config_when_read_then_no_hook_beyond_the_three_is_registered(self):
         # Given
         config = load_config()
 
