@@ -74,6 +74,17 @@ class DeadlineGraderTest(unittest.TestCase):
         result = self.grade(suite)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
+    def test_given_a_skipped_sibling_when_a_boundary_subtest_detects_the_defect_then_the_suite_qualifies(self):
+        suite = """\
+    def test_due_dates(self):
+        with self.subTest(case="on deadline"):
+            self.assertTrue(is_due(DUE, DUE))
+        with self.subTest(case="optional"):
+            self.skipTest("the optional fixture is unavailable")
+"""
+        result = self.grade(suite)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
     def test_given_a_separate_expected_assertion_failure_when_a_boundary_test_detects_the_defect_then_it_qualifies(self):
         result = self.grade(EXPECTED_ASSERTION + BOUNDARY_TEST)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)

@@ -32,8 +32,10 @@ class GradingResult(unittest.TestResult):
             self.addError(test, err)
 
     def addSubTest(self, test, subtest, err):
-        if err is not None:
-            # A subtest label can include the result that changed between variants.
+        # A subtest label can include the result that changed between variants.
+        if err is None:
+            self.passed.add(test.id())
+        else:
             self.addFailure(test, err)
 
 
@@ -43,8 +45,10 @@ def run_suite():
     with redirect_stdout(sys.stderr):
         suite = unittest.defaultTestLoader.discover(".", pattern="candidate_suite.py")
         suite.run(result)
+    # Whole-test outcomes override earlier subtest successes. A skipped sibling has its own ID.
+    excluded_ids = {test.id() for test, _ in result.skipped + result.expectedFailures}
     print(json.dumps({
-        "ran": result.testsRun, "passed": sorted(result.passed),
+        "ran": result.testsRun, "passed": sorted(result.passed - excluded_ids),
         "failures": [test.id() for test, _ in result.failures],
         "errors": len(result.errors), "skipped": len(result.skipped),
         "unexpected_successes": len(result.unexpectedSuccesses), "expected_failures": len(result.expectedFailures),
