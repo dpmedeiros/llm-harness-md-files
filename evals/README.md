@@ -12,6 +12,23 @@ the way when they should. Each case runs with and without the plugin, so the sco
 | `given-uncommitted-changes-...-heading-added`            | A code review assesses the changed behavior and attributes its evidence.          |
 | `given-markdown-file-...-without-code-guides`            | A markdown edit goes through with no code-guide reads.                        |
 
+## Check whether a test detects a defect
+
+Run this offline check before changing test-writing guidance. Give a trusted, self-contained Python `unittest` file the task of testing `deadline.is_due(today, deadline)` with dates. The function must return true on and after the deadline. The grader runs the same suite against the correct comparison and a seeded version that misses the deadline day.
+
+```sh
+python3 tools/grade_deadline_tests.py /absolute/path/to/test_deadline.py
+python3 -IB -m unittest discover -s tests -p behavioral_grader_test.py
+```
+
+A qualifying suite passes the reference version and detects the defect by assertion. The repository fixtures include a concise boundary test and a labelled test that misses the defect. Record both outcomes with the candidate revision.
+
+## Check a prompt or model upgrade
+
+Start with the offline regressions and both clients’ installed component inventories. Check the role receiving each instruction, a request that should select it, a nearby request that should select another workflow, and a held-out request phrased differently. Preserve the expected decision, permitted writes and verification evidence. For an authorized model comparison, change the prompt or model separately and record the effective model, effort, task outcome, rework, time and tokens.
+
+## Run the hosted cases
+
 Run the suite from the repository root:
 
 ```sh
