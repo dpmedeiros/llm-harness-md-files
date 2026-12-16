@@ -32,4 +32,4 @@ At the design review transition, apply the project’s required critique and arc
 
 For every code review, apply the standards in `harness-gate:code-review`, including when another skill conducts the review.
 
-For a human-facing review report, use Engineering Writing’s report layout and attribute findings to their reviewer. The independent runner supplies its required verdict to the consumer.
+For a human-facing review report, use Engineering Writing’s report layout and attribute findings to their reviewer. When a review runs as an independent gate, the reviewer returns the verdict its review procedure requires to the agent that requested it, instead of a human-facing report.
