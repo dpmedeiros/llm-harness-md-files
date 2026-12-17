@@ -10,6 +10,7 @@ import collections
 import importlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,69 @@ SESSION_ID = "session-1"
 OTHER_SESSION_ID = "session-2"
 PROMPT_ID = "prompt-1"
 WORKING_DIRECTORY = "/work/project"
+
+# Rule 5 gates a skill when the part of its name after the last colon contains "review" as plain text, in any letter
+# case, whichever plugin the skill comes from. Every such skill is gated, harness-gate:code-review included.
+# The groups below hold the names the gate must catch, grouped by how each name contains "review".
+HARNESS_GATE_CODE_REVIEW = "harness-gate:code-review"
+# Names that resemble harness-gate:code-review by prefix, suffix or text. Each is a different skill, gated by itself.
+HARNESS_GATE_LOOKALIKES = (
+    "evil-harness-gate:code-review",
+    "other:harness-gate:code-review",
+    "harness-gate:nested:code-review",
+    "harness-gate:security-review",
+)
+# Names whose last segment is exactly "code-review" or "security-review".
+CODE_OR_SECURITY_REVIEW_SKILLS = (
+    "code-review",
+    "security-review",
+    "off-platform-core:code-review",
+    "mattpocock-skills:code-review",
+    HARNESS_GATE_CODE_REVIEW,
+) + HARNESS_GATE_LOOKALIKES
+
+MIXED_CASE_REVIEW_SKILLS = (
+    "plugin:Code-Review",
+    "plugin:SECURITY-REVIEW",
+    "Review",
+    "coding-agent-skills:Reviewing-Code",
+)
+# "review" sits inside a longer word, as in "preview", so a match on whole words or hyphen-separated tokens misses them.
+REVIEW_INSIDE_A_LONGER_WORD = (
+    "plugin:preview",
+    "Preview",
+    "plugin:PREVIEW",
+    "plugin:unreviewed",
+)
+# Other names whose last segment contains "review": at the start, middle or end of a hyphenated name, in mixed case or
+# inside a longer word.
+OTHER_SKILLS_CONTAINING_REVIEW = (
+    "harness-gate:review-sources",
+    "harness-gate:code-review-helper",
+    "design-walkthrough:architectural-reduction-review",
+    "coding-agent-skills:receiving-plan-review",
+    "coding-agent-skills:reviewing-code",
+    "agent-engineering:review-pr",
+    "mccp-dev:mccp-mr-review",
+    "review",
+    "code-review-helper",
+    "engineering:code-reviewer",
+) + REVIEW_INSIDE_A_LONGER_WORD + MIXED_CASE_REVIEW_SKILLS
+EVERY_REVIEW_SKILL = CODE_OR_SECURITY_REVIEW_SKILLS + OTHER_SKILLS_CONTAINING_REVIEW
+# "review" appears in the plugin prefix or in a middle segment, never in the last segment, so these stay ungated.
+REVIEW_ONLY_OUTSIDE_THE_LAST_SEGMENT = (
+    "review-tools:simplify",
+    "reviewer-plugin:deploy",
+    "team:code-review:extra",
+)
+# `overview` ends in "view" but does not contain "review", so a looser match than plain text would gate it by mistake.
+SKILLS_WITHOUT_REVIEW_IN_THE_NAME = (
+    "simplify",
+    "engineering-writing:engineering-writing",
+    "harness-gate:jira",
+    "overview",
+)
+UNGATED_SKILLS = REVIEW_ONLY_OUTSIDE_THE_LAST_SEGMENT + SKILLS_WITHOUT_REVIEW_IN_THE_NAME
 
 Actor = collections.namedtuple("Actor", ["agent_id", "agent_type"])
 MAIN = Actor(None, None)
@@ -215,6 +279,15 @@ class GateTestCase(unittest.TestCase):
         self.assertEqual(kind, decision["permissionDecision"])
         self.assertTrue(decision["permissionDecisionReason"])
 
+    def assert_reason_points_to_no_skill(self, reason):
+        """The reason lists guide paths on `- ` lines and, apart from those, names and mentions no skill."""
+        prose = "\n".join(line for line in reason.splitlines() if not line.startswith("- "))
+        self.assertNotIn("skill", prose.lower())
+        self.assertIsNone(re.search(r"[\w-]+:[\w-]+", prose), "the reason names a qualified skill id: " + prose)
+        self.assertNotIn("harness-gate:code-review", reason)
+        self.assertNotIn("covers the review standards", reason)
+
+
 class ScriptTestCase(GateTestCase):
     """Runs the real entry scripts as subprocesses, with TMPDIR pointed at the temporary working directory.
 
@@ -262,7 +335,12 @@ class ScriptTestCase(GateTestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         return json.loads(result.stdout)
 
+    def deny_reason_of(self, result):
+        self.assertTrue(result.stdout.strip(), "the script printed no decision")
+        return self.output_of(result)["hookSpecificOutput"]["permissionDecisionReason"]
+
     def assert_denied_by(self, result, reason_part):
+        self.assertTrue(result.stdout.strip(), "the script printed no decision")
         decision = self.output_of(result)["hookSpecificOutput"]
         self.assertEqual("PreToolUse", decision["hookEventName"])
         self.assertEqual("deny", decision["permissionDecision"])

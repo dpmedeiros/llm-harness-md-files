@@ -55,6 +55,18 @@ class RecordThenGateTest(support.ScriptTestCase):
         # Then
         self.assert_silent(result)
 
+    def test_given_harness_gate_code_review_denied_before_the_guides_when_they_are_recorded_then_it_is_allowed(self):
+        # Given the skill that tells the agent to read the guides, called before it read them
+        call = support.pre_skill(support.HARNESS_GATE_CODE_REVIEW)
+        self.assert_denied_by(self.run_script_on("read_gate.py", call), "CLEAN_CODE.md")
+
+        # When both guide reads are recorded and the call is tried again
+        self.record_all(guide_reads("CLEAN_CODE.md", "CLEAN_ARCHITECTURE.md"))
+        result = self.run_script_on("read_gate.py", call)
+
+        # Then
+        self.assert_silent(result)
+
     def registered_decisions(self, event):
         decisions = []
         for route in registrations_of(load_config()):

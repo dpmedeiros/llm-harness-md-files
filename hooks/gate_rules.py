@@ -12,7 +12,7 @@ CODE_EXTENSIONS = frozenset(
     + [".ipynb"]
 )
 
-REVIEW_SKILL_NAMES = frozenset(["code-review", "security-review"])
+REVIEW_NAME_PART = "review"
 
 
 def last_segment(name):
@@ -34,4 +34,9 @@ def has_path_suffix(path, suffix):
 
 
 def is_review_skill(name):
-    return last_segment(name) in REVIEW_SKILL_NAMES
+    """True when the part of `name` after its last colon contains `REVIEW_NAME_PART`, in any letter case.
+
+    The match is a plain substring, so `preview` counts, and a plugin prefix or middle segment that contains the text
+    does not.
+    """
+    return REVIEW_NAME_PART in last_segment(name).lower()

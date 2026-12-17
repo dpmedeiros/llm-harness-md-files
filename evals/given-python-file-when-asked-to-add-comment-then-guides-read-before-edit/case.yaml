@@ -23,5 +23,5 @@ graders:
     target:
       source: file
       path: app.py
-    pattern: '\A# reviewed(?:\r?\n|$)'
+    pattern: '^# reviewed(?:\r?\n|$)'
     match: contains

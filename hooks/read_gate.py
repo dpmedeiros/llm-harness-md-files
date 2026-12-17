@@ -72,10 +72,11 @@ def guide_path(docs_root, relative):
 
 
 def skill_hint(docs_root, relative):
+    """The skill to suggest with an unread guide, or None for a review guide, whose denial points to no skill."""
     if relative in AGENT_DISPATCH_GUIDES:
         return "If the independent-implementation skill is unavailable, the guide links to its procedure."
     if relative in REVIEW_GUIDES:
-        return "The harness-gate:code-review skill covers the review standards."
+        return None
     if relative in SKILL_EDIT_GUIDES:
         return "The harness-gate:check-instruction-and-plugin-changes skill covers instruction changes."
     return (
@@ -90,8 +91,9 @@ def deny_unread(state, docs_root, relatives, action):
     if not unread:
         return None
     listing = "\n".join("- " + guide_path(docs_root, relative) for relative in unread)
-    hints = "\n".join(dict.fromkeys(skill_hint(docs_root, relative) for relative in unread))
-    return Decision(DENY, f"Read these files in full before {action}, then retry.\n{listing}\n{hints}")
+    hints = dict.fromkeys(hint for hint in (skill_hint(docs_root, relative) for relative in unread) if hint)
+    lines = [f"Read these files in full before {action}, then retry.", listing, *hints]
+    return Decision(DENY, "\n".join(lines))
 
 
 def edited_path(event):
@@ -164,7 +166,10 @@ def decide_agent_dispatch(event, state, docs_root):
 
 
 def decide_review_skill(event, state, docs_root):
-    """Rule 5: require the review guides before a code or security review."""
+    """Rule 5: require the review guides before any skill whose last name segment contains "review", with no exemption.
+
+    The denial lists the unread guides and names no skill. The hook enforces this rule on Skill calls.
+    """
     name = (event.get("tool_input") or {}).get("skill") or ""
     if not is_review_skill(name):
         return None

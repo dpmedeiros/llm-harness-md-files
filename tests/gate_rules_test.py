@@ -36,10 +36,24 @@ NON_REVIEW_SKILLS = (
     "engineering:architecture",
     "tdd",
     "mattpocock-skills:tdd",
-    "code-review-helper",
-    "engineering:code-reviewer",
-    "review",
-    "team:code-review:extra",
+) + support.UNGATED_SKILLS
+
+# One pass over every kind of name: code-review and security-review names, other names that contain "review" and names
+# that do not, with harness-gate:code-review twice.
+ANSWERS_IN_ONE_PASS = (
+    ("review-tools:simplify", False),
+    ("harness-gate:review-sources", True),
+    (support.HARNESS_GATE_CODE_REVIEW, True),
+    ("security-review", True),
+    ("overview", False),
+    ("harness-gate:jira", False),
+    ("coding-agent-skills:reviewing-code", True),
+    ("plugin:preview", True),
+    ("reviewer-plugin:deploy", False),
+    (support.HARNESS_GATE_CODE_REVIEW, True),
+    ("harness-gate:code-review-helper", True),
+    ("simplify", False),
+    ("plugin:Code-Review", True),
 )
 
 LAST_SEGMENTS = (
@@ -111,7 +125,7 @@ class IsCodeFileTest(GateRulesTestCase):
 
 
 class IsReviewSkillTest(GateRulesTestCase):
-    def test_given_names_whose_last_segment_is_a_review_name_when_checked_then_they_are_review_skills(self):
+    def test_given_code_review_and_security_review_names_when_checked_then_they_are_review_skills(self):
         for name in REVIEW_SKILLS:
             with self.subTest(name=name):
                 # Given the skill name
@@ -122,7 +136,7 @@ class IsReviewSkillTest(GateRulesTestCase):
                 # Then
                 self.assertTrue(result)
 
-    def test_given_names_whose_last_segment_is_not_a_review_name_when_checked_then_they_are_not_review_skills(self):
+    def test_given_names_with_no_review_in_the_last_segment_when_checked_then_they_are_not_review_skills(self):
         for name in NON_REVIEW_SKILLS:
             with self.subTest(name=name):
                 # Given the skill name
@@ -132,6 +146,83 @@ class IsReviewSkillTest(GateRulesTestCase):
 
                 # Then
                 self.assertFalse(result)
+
+
+class ReviewNameMatchTest(GateRulesTestCase):
+    def test_given_the_harness_gate_code_review_skill_when_checked_then_it_is_a_review_skill(self):
+        # Given the skill whose text tells the agent to read the guides
+        name = support.HARNESS_GATE_CODE_REVIEW
+
+        # When
+        result = self.rules().is_review_skill(name)
+
+        # Then
+        self.assertTrue(result)
+
+    def test_given_names_that_resemble_harness_gate_code_review_when_checked_then_each_is_a_review_skill(self):
+        for name in support.HARNESS_GATE_LOOKALIKES:
+            with self.subTest(name=name):
+                # Given a name that shares its prefix, suffix or text
+
+                # When
+                result = self.rules().is_review_skill(name)
+
+                # Then
+                self.assertTrue(result)
+
+    def test_given_a_last_segment_that_contains_review_when_checked_then_the_name_is_a_review_skill(self):
+        for name in support.OTHER_SKILLS_CONTAINING_REVIEW:
+            with self.subTest(name=name):
+                # Given a name whose part after the last colon contains "review", at its start, middle or end
+
+                # When
+                result = self.rules().is_review_skill(name)
+
+                # Then
+                self.assertTrue(result)
+
+    def test_given_review_inside_a_longer_word_when_checked_then_the_name_is_a_review_skill(self):
+        for name in support.REVIEW_INSIDE_A_LONGER_WORD:
+            with self.subTest(name=name):
+                # Given a name such as "preview", where "review" is not a word or hyphen-separated token of its own
+
+                # When
+                result = self.rules().is_review_skill(name)
+
+                # Then
+                self.assertTrue(result)
+
+    def test_given_review_in_another_letter_case_when_checked_then_the_name_is_a_review_skill(self):
+        for name in support.MIXED_CASE_REVIEW_SKILLS:
+            with self.subTest(name=name):
+                # Given a name that spells "review" with capital letters
+
+                # When
+                result = self.rules().is_review_skill(name)
+
+                # Then
+                self.assertTrue(result)
+
+    def test_given_review_only_outside_the_last_segment_when_checked_then_the_name_is_not_a_review_skill(self):
+        for name in support.REVIEW_ONLY_OUTSIDE_THE_LAST_SEGMENT:
+            with self.subTest(name=name):
+                # Given a name that has "review" in its plugin prefix or a middle segment only
+
+                # When
+                result = self.rules().is_review_skill(name)
+
+                # Then
+                self.assertFalse(result)
+
+    def test_given_every_kind_of_name_in_one_pass_when_each_is_checked_then_each_gets_its_own_answer(self):
+        # Given harness-gate:code-review twice among other review names and names that are not review skills
+        names = [name for name, _ in ANSWERS_IN_ONE_PASS]
+
+        # When
+        answers = [(name, self.rules().is_review_skill(name)) for name in names]
+
+        # Then
+        self.assertEqual(list(ANSWERS_IN_ONE_PASS), answers)
 
 
 class LastSegmentTest(GateRulesTestCase):

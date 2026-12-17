@@ -31,11 +31,29 @@ NON_REVIEW_SKILLS = (
     "engineering:architecture",
     "tdd",
     "mattpocock-skills:tdd",
-    "code-review-helper",
-    "engineering:code-reviewer",
-    "review",
-    "team:code-review:extra",
+) + support.UNGATED_SKILLS
+
+# One empty read state over every kind of name: code-review and security-review names, other names that contain
+# "review" and names that do not.
+OUTCOMES_ACROSS_EVERY_KIND_OF_NAME = (
+    ("review-tools:simplify", None),
+    ("harness-gate:review-sources", "deny"),
+    (support.HARNESS_GATE_CODE_REVIEW, "deny"),
+    ("security-review", "deny"),
+    ("overview", None),
+    ("harness-gate:jira", None),
+    ("coding-agent-skills:reviewing-code", "deny"),
+    ("plugin:preview", "deny"),
+    ("reviewer-plugin:deploy", None),
+    (support.HARNESS_GATE_CODE_REVIEW, "deny"),
+    ("harness-gate:code-review-helper", "deny"),
+    ("simplify", None),
+    ("plugin:Code-Review", "deny"),
 )
+
+
+def outcome_kind(decision):
+    return None if decision is None else decision.kind
 
 
 class AgentDispatchGateTest(support.GateTestCase):
@@ -146,7 +164,7 @@ class ReviewSkillGateTest(support.GateTestCase):
         self.assert_denied_naming(decision, self.docs_path("CLEAN_CODE.md"))
         self.assert_reason_omits(decision, self.docs_path("CLEAN_ARCHITECTURE.md"))
 
-    def test_given_skills_whose_last_segment_is_not_a_review_name_when_called_unread_then_no_opinion(self):
+    def test_given_skills_with_no_review_in_the_last_segment_when_called_unread_then_no_opinion(self):
         # Given each non-review skill name
         for skill in NON_REVIEW_SKILLS:
             with self.subTest(skill=skill):
@@ -167,6 +185,149 @@ class ReviewSkillGateTest(support.GateTestCase):
 
         # Then
         self.assert_denied_naming(decision, *self.docs_paths(*REVIEW_GUIDES))
+
+
+class ReviewNameMatchGateTest(support.GateTestCase):
+    def test_given_unread_guides_when_harness_gate_code_review_is_called_then_deny_names_the_unread_ones(self):
+        # Given each read state short of both guides: nothing, only CLEAN_CODE.md and only CLEAN_ARCHITECTURE.md
+        for guides_read in ((), ("CLEAN_CODE.md",), ("CLEAN_ARCHITECTURE.md",)):
+            with self.subTest(guides_read=guides_read):
+                reads = self.docs_reads(*guides_read)
+                unread = [guide for guide in REVIEW_GUIDES if guide not in guides_read]
+                event = support.pre_skill(support.HARNESS_GATE_CODE_REVIEW)
+
+                # When
+                decision = self.decide_read(event, after=reads)
+
+                # Then
+                self.assert_denied_naming(decision, *self.docs_paths(*unread))
+                self.assert_reason_omits(decision, *self.docs_paths(*guides_read))
+
+    def test_given_both_guides_were_read_when_harness_gate_code_review_is_called_then_it_is_allowed(self):
+        # Given
+        reads = self.docs_reads(*REVIEW_GUIDES)
+        event = support.pre_skill(support.HARNESS_GATE_CODE_REVIEW)
+
+        # When
+        decision = self.decide_read(event, after=reads)
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_nothing_read_when_code_review_and_security_review_names_are_called_then_each_is_denied(self):
+        # Given each name whose last segment is code-review or security-review, with the lookalikes of harness-gate
+        for skill in support.CODE_OR_SECURITY_REVIEW_SKILLS:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                decision = self.decide_read(event)
+
+                # Then
+                self.assert_denied_naming(decision, *self.docs_paths(*REVIEW_GUIDES))
+
+    def test_given_one_guide_read_when_code_review_and_security_review_names_are_called_then_deny_names_the_other(self):
+        # Given
+        reads = self.docs_reads("CLEAN_CODE.md")
+
+        for skill in support.CODE_OR_SECURITY_REVIEW_SKILLS:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                decision = self.decide_read(event, after=reads)
+
+                # Then
+                self.assert_denied_naming(decision, self.docs_path("CLEAN_ARCHITECTURE.md"))
+                self.assert_reason_omits(decision, self.docs_path("CLEAN_CODE.md"))
+
+    def test_given_nothing_read_when_a_last_segment_contains_review_then_deny_names_both_review_guides(self):
+        # Given each other name whose last segment contains "review", in any letter case and at any position
+        for skill in support.OTHER_SKILLS_CONTAINING_REVIEW:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                decision = self.decide_read(event)
+
+                # Then
+                self.assert_denied_naming(decision, *self.docs_paths(*REVIEW_GUIDES))
+
+    def test_given_nothing_read_when_review_is_inside_a_longer_word_then_deny_names_both_review_guides(self):
+        # Given each name such as "preview", where "review" is not a word or hyphen-separated token of its own
+        for skill in support.REVIEW_INSIDE_A_LONGER_WORD:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                decision = self.decide_read(event)
+
+                # Then
+                self.assert_denied_naming(decision, *self.docs_paths(*REVIEW_GUIDES))
+
+    def test_given_one_guide_read_when_a_last_segment_contains_review_then_deny_names_the_other_guide(self):
+        # Given
+        reads = self.docs_reads("CLEAN_CODE.md")
+
+        for skill in support.OTHER_SKILLS_CONTAINING_REVIEW:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                decision = self.decide_read(event, after=reads)
+
+                # Then
+                self.assert_denied_naming(decision, self.docs_path("CLEAN_ARCHITECTURE.md"))
+                self.assert_reason_omits(decision, self.docs_path("CLEAN_CODE.md"))
+
+    def test_given_both_review_guides_were_read_when_every_review_skill_is_called_then_all_are_allowed(self):
+        # Given every name that is gated, including harness-gate:code-review
+        reads = self.docs_reads(*REVIEW_GUIDES)
+
+        for skill in support.EVERY_REVIEW_SKILL:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                decision = self.decide_read(event, after=reads)
+
+                # Then
+                self.assertIsNone(decision)
+
+    def test_given_review_only_outside_the_last_segment_when_called_unread_then_there_is_no_opinion(self):
+        # Given each name with "review" in its plugin prefix or a middle segment only
+        for skill in support.REVIEW_ONLY_OUTSIDE_THE_LAST_SEGMENT:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                decision = self.decide_read(event)
+
+                # Then
+                self.assertIsNone(decision)
+
+    def test_given_nothing_read_when_every_kind_of_name_is_called_then_only_the_review_names_are_denied(self):
+        # Given one empty read state and review names of every kind interleaved with names that are not review skills
+        skills = [skill for skill, _ in OUTCOMES_ACROSS_EVERY_KIND_OF_NAME]
+
+        # When
+        outcomes = [(skill, outcome_kind(self.decide_read(support.pre_skill(skill)))) for skill in skills]
+
+        # Then
+        self.assertEqual(list(OUTCOMES_ACROSS_EVERY_KIND_OF_NAME), outcomes)
+
+    def test_given_nothing_read_when_a_gated_name_is_denied_then_the_reason_points_to_no_skill(self):
+        # Given each name whose last segment is code-review or security-review
+        for skill in support.CODE_OR_SECURITY_REVIEW_SKILLS:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                decision = self.decide_read(event)
+
+                # Then
+                self.assert_denied_naming(decision, *self.docs_paths(*REVIEW_GUIDES))
+                self.assert_reason_points_to_no_skill(decision.reason)
 
 
 class ExitPlanModeGateTest(support.GateTestCase):

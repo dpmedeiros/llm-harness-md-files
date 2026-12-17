@@ -17,6 +17,7 @@ import gate_test_support as support  # noqa: E402
 
 JAVA_FILE = "/work/project/src/Service.java"
 CODE_GUIDES = ("CODE_STYLE.md",)
+REVIEW_GUIDES = ("CLEAN_CODE.md", "CLEAN_ARCHITECTURE.md")
 BASH_COMMANDS_ABOUT_CODE = ("javap -c Foo", 'git commit -m "msg"')
 SKILL_ID = re.compile(r"\b(?:[\w-]+(?::[\w-]+)+|independent-implementation)\b")
 
@@ -29,10 +30,9 @@ class HandleReadGateTest(support.GateTestCase):
         self.assertIn(f"name: {name}", skill.split("---", 2)[1].splitlines())
         return f"{manifest['name']}:{name}"
 
-    def test_given_unread_guides_when_a_call_is_denied_then_the_reason_names_the_paths_and_matching_skills(self):
+    def test_given_unread_guides_when_a_call_is_denied_then_the_reason_names_the_paths_and_any_matching_skills(self):
         self.add_docs_file("code-style/javascript.md")
         authoring = self.bundled_skill_id("check-instruction-and-plugin-changes")
-        review = self.bundled_skill_id("code-review")
         cases = (
             (support.pre_edit(JAVA_FILE), CODE_GUIDES, {"independent-implementation"}),
             (support.pre_edit("AGENTS.md"), ("SKILL_AUTHORING.md",), {authoring}),
@@ -42,7 +42,7 @@ class HandleReadGateTest(support.GateTestCase):
                 {"independent-implementation", authoring},
             ),
             (support.pre_agent("general-purpose"), ("references/implementation.md",), {"independent-implementation"}),
-            (support.pre_skill("security-review"), ("CLEAN_CODE.md", "CLEAN_ARCHITECTURE.md"), {review}),
+            (support.pre_skill("security-review"), ("CLEAN_CODE.md", "CLEAN_ARCHITECTURE.md"), set()),
         )
         guide_pattern = re.escape(self.docs_root) + r"/[\w./-]+\.md\b"
         required_guide = re.compile(r"^- (" + guide_pattern + r")$", re.MULTILINE)
@@ -120,6 +120,154 @@ class HandleReadGateTest(support.GateTestCase):
         for command in BASH_COMMANDS_ABOUT_CODE:
             with self.subTest(command=command):
                 event = support.pre_bash(command)
+
+                # When
+                output = self.handle_read(event)
+
+                # Then
+                self.assertIsNone(output)
+
+
+class ReviewNameMatchHandleTest(support.GateTestCase):
+    def deny_reason_of(self, output):
+        self.assert_pre_tool_use_output(output, "deny")
+        return output["hookSpecificOutput"]["permissionDecisionReason"]
+
+    def assert_harness_gate_code_review_is_denied_after_reading(self, *guides_read):
+        # Given the recorded reads
+        self.record(*self.docs_reads(*guides_read))
+        unread = [guide for guide in REVIEW_GUIDES if guide not in guides_read]
+        event = support.pre_skill(support.HARNESS_GATE_CODE_REVIEW)
+
+        # When
+        output = self.handle_read(event)
+
+        # Then
+        reason = self.deny_reason_of(output)
+        for path in self.docs_paths(*unread):
+            self.assertIn(path, reason)
+        for path in self.docs_paths(*guides_read):
+            self.assertNotIn(path, reason)
+
+    def test_given_no_reads_when_harness_gate_code_review_is_called_then_it_is_denied_naming_both_guides(self):
+        self.assert_harness_gate_code_review_is_denied_after_reading()
+
+    def test_given_only_clean_code_was_recorded_when_harness_gate_code_review_is_called_then_it_is_denied(self):
+        self.assert_harness_gate_code_review_is_denied_after_reading("CLEAN_CODE.md")
+
+    def test_given_only_clean_architecture_was_recorded_when_harness_gate_code_review_is_called_then_denied(self):
+        self.assert_harness_gate_code_review_is_denied_after_reading("CLEAN_ARCHITECTURE.md")
+
+    def test_given_both_guides_were_recorded_when_harness_gate_code_review_is_called_then_the_hook_stays_silent(self):
+        # Given
+        self.record(*self.docs_reads(*REVIEW_GUIDES))
+        event = support.pre_skill(support.HARNESS_GATE_CODE_REVIEW)
+
+        # When
+        output = self.handle_read(event)
+
+        # Then
+        self.assertIsNone(output)
+
+    def test_given_any_calling_agent_with_no_reads_when_it_calls_harness_gate_code_review_then_it_is_denied(self):
+        # Given a main thread, a subagent and a fork, none of which read a guide
+        for actor in (support.MAIN, support.SUBAGENT, support.FORK):
+            with self.subTest(agent_type=actor.agent_type):
+                event = support.pre_skill(support.HARNESS_GATE_CODE_REVIEW, actor=actor)
+
+                # When
+                output = self.handle_read(event)
+
+                # Then
+                self.assert_pre_tool_use_output(output, "deny")
+
+    def test_given_an_empty_ledger_when_every_kind_of_name_is_called_then_only_the_review_names_are_denied(self):
+        # Given one empty ledger and review names of every kind interleaved with names that are not review skills
+        skills = (
+            "review-tools:simplify",
+            "evil-harness-gate:code-review",
+            support.HARNESS_GATE_CODE_REVIEW,
+            "overview",
+            "harness-gate:jira",
+            "coding-agent-skills:reviewing-code",
+            "plugin:preview",
+            "reviewer-plugin:deploy",
+            "off-platform-core:code-review",
+            "plugin:Code-Review",
+            "simplify",
+        )
+
+        # When
+        outputs = [self.handle_read(support.pre_skill(skill)) for skill in skills]
+
+        # Then
+        outcomes = [(skill, None if output is None else output["hookSpecificOutput"]["permissionDecision"])
+                    for skill, output in zip(skills, outputs)]
+        self.assertEqual(
+            [
+                ("review-tools:simplify", None),
+                ("evil-harness-gate:code-review", "deny"),
+                (support.HARNESS_GATE_CODE_REVIEW, "deny"),
+                ("overview", None),
+                ("harness-gate:jira", None),
+                ("coding-agent-skills:reviewing-code", "deny"),
+                ("plugin:preview", "deny"),
+                ("reviewer-plugin:deploy", None),
+                ("off-platform-core:code-review", "deny"),
+                ("plugin:Code-Review", "deny"),
+                ("simplify", None),
+            ],
+            outcomes,
+        )
+
+    def test_given_no_reads_when_gated_review_names_are_called_then_the_deny_message_is_the_same_for_all(self):
+        # Given the message for the plain review skill, which does not depend on the name
+        expected = self.deny_reason_of(self.handle_read(support.pre_skill("code-review")))
+
+        for skill in support.EVERY_REVIEW_SKILL:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                output = self.handle_read(event)
+
+                # Then
+                self.assertEqual(expected, self.deny_reason_of(output))
+
+    def test_given_no_reads_when_a_review_skill_is_denied_then_the_reason_lists_the_guides_and_points_to_no_skill(self):
+        # Given every name that is gated, including harness-gate:code-review
+        for skill in support.EVERY_REVIEW_SKILL:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                output = self.handle_read(event)
+
+                # Then
+                reason = self.deny_reason_of(output)
+                for path in self.docs_paths(*REVIEW_GUIDES):
+                    self.assertIn(path, reason)
+                self.assert_reason_points_to_no_skill(reason)
+
+    def test_given_both_guides_were_recorded_when_every_review_skill_is_called_then_the_hook_stays_silent(self):
+        # Given
+        self.record(*self.docs_reads(*REVIEW_GUIDES))
+
+        for skill in support.EVERY_REVIEW_SKILL:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                output = self.handle_read(event)
+
+                # Then
+                self.assertIsNone(output)
+
+    def test_given_an_empty_ledger_when_ungated_names_are_called_then_the_hook_stays_silent(self):
+        # Given names with no "review" in the last segment, or with it only in the plugin prefix or a middle segment
+        for skill in support.UNGATED_SKILLS:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
 
                 # When
                 output = self.handle_read(event)
