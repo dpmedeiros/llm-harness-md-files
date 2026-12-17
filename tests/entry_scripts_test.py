@@ -14,6 +14,14 @@ import gate_test_support as support  # noqa: E402
 JAVA_FILE = "/work/project/src/Service.java"
 NOTES_FILE = "/work/project/docs/notes.md"
 
+NAMES_GATED_BY_CONTAINING_REVIEW = (
+    "harness-gate:review-sources",
+    "coding-agent-skills:reviewing-code",
+    "harness-gate:code-review-helper",
+    "plugin:Code-Review",
+    "plugin:preview",
+    "review",
+)
 ENTRY_SCRIPTS = ("record.py", "read_gate.py", "shell_guard.py")
 UNUSABLE_STDIN = ("{not json", "", "[1, 2]")
 
@@ -81,6 +89,68 @@ class ScriptOutputTest(support.ScriptTestCase):
 
         # Then
         self.assert_silent(result)
+
+    def test_given_harness_gate_code_review_on_stdin_when_read_gate_runs_with_no_reads_then_it_prints_a_deny(self):
+        # Given
+        event = support.pre_skill(support.HARNESS_GATE_CODE_REVIEW)
+
+        # When
+        result = self.run_script_on("read_gate.py", event)
+
+        # Then
+        self.assert_denied_by(result, support.DOCS_DIR_NAME + "/CLEAN_CODE.md")
+        self.assert_denied_by(result, support.DOCS_DIR_NAME + "/CLEAN_ARCHITECTURE.md")
+
+    def test_given_code_review_and_security_review_names_on_stdin_when_read_gate_runs_then_it_prints_a_deny(self):
+        # Given each name whose last segment is code-review or security-review, with the lookalikes of harness-gate
+        for skill in support.CODE_OR_SECURITY_REVIEW_SKILLS:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                result = self.run_script_on("read_gate.py", event)
+
+                # Then
+                self.assert_denied_by(result, support.DOCS_DIR_NAME + "/CLEAN_CODE.md")
+                self.assert_denied_by(result, support.DOCS_DIR_NAME + "/CLEAN_ARCHITECTURE.md")
+
+    def test_given_names_that_contain_review_on_stdin_when_read_gate_runs_with_no_reads_then_it_prints_a_deny(self):
+        # Given a name with "review" at the start, middle or end of its last segment, in mixed case or inside a word
+        for skill in NAMES_GATED_BY_CONTAINING_REVIEW:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                result = self.run_script_on("read_gate.py", event)
+
+                # Then
+                self.assert_denied_by(result, support.DOCS_DIR_NAME + "/CLEAN_CODE.md")
+                self.assert_denied_by(result, support.DOCS_DIR_NAME + "/CLEAN_ARCHITECTURE.md")
+
+    def test_given_a_denied_review_skill_on_stdin_when_read_gate_runs_then_the_reason_points_to_no_skill(self):
+        # Given a plain review skill and harness-gate:code-review
+        for skill in ("code-review", support.HARNESS_GATE_CODE_REVIEW):
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                result = self.run_script_on("read_gate.py", event)
+
+                # Then
+                self.assert_denied_by(result, support.DOCS_DIR_NAME + "/CLEAN_CODE.md")
+                self.assert_reason_points_to_no_skill(self.deny_reason_of(result))
+
+    def test_given_ungated_names_on_stdin_when_read_gate_runs_with_no_reads_then_it_prints_nothing(self):
+        # Given names with no "review" in the last segment, or with it only in the plugin prefix or a middle segment
+        for skill in support.UNGATED_SKILLS:
+            with self.subTest(skill=skill):
+                event = support.pre_skill(skill)
+
+                # When
+                result = self.run_script_on("read_gate.py", event)
+
+                # Then
+                self.assert_silent(result)
 
     def test_given_a_javap_command_on_stdin_when_shell_guard_runs_then_it_prints_a_deny_decision(self):
         # Given

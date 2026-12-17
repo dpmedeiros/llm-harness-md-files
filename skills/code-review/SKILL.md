@@ -7,7 +7,7 @@ description: Review source code, a branch, a GitHub pull request or a GitLab mer
 
 ## Read the standards
 
-Before reviewing code, read [Clean Code](../../dpmedeiros-llm-harness/CLEAN_CODE.md) for readability, responsibilities and duplication. Read [Clean Architecture](../../dpmedeiros-llm-harness/CLEAN_ARCHITECTURE.md) for component responsibilities, dependency rules and the SOLID design principles. Use these checks against the actual requirements and existing system. If the host asks for the guides before invoking a skill, read both and then resume the review.
+If you have not read both guides in full in this conversation, read them before reviewing code: [Clean Code](../../dpmedeiros-llm-harness/CLEAN_CODE.md) for readability, responsibilities and duplication, and [Clean Architecture](../../dpmedeiros-llm-harness/CLEAN_ARCHITECTURE.md) for component responsibilities, dependency rules and the SOLID design principles. Use these checks against the actual requirements and existing system.
 
 ## Get the complete change
 
