@@ -63,6 +63,7 @@ claude plugin update harness-gate@agent-plugin-marketplace
 ```
 
 - **Read the guide first.** An agent's first code edit is denied until it has read `CODE_STYLE.md` and the applicable language guide. Architecture changes follow the detailed standard. The same gate covers editing an agent instruction file (`SKILL_AUTHORING.md`): a skill file, `AGENTS.md`, `CLAUDE.md`, a Markdown file directly under `agents/` or `commands/`, or a Markdown file under `hooks/` or `dpmedeiros-llm-harness/`. It also covers dispatching a coding agent (`references/implementation.md`) and calling any skill whose last name segment, the part after the final colon, contains “review” in any letter case (`CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md`). No skill is exempt. The project’s design transition owns architectural critique.
+- **Typed review commands.** Typing a slash command whose name matches the review rule in the first bullet adds the instruction to read both review guides in full to the review agent's context. It is an instruction, not a gate.
 - **Delegate code edits.** The main thread gets a prompt before it edits a code file.
 - **No `javap`.** The Bash tool denies it and points at the sources-jar procedure.
 - **New scripts need tests.** `git commit` prompts when a recognized new script has no associated staged test and no test file in the git index names it. The hook checks script entry points, conventional test names and, for scripts those leave uncovered, test files that contain the script's file name. The test writer and actual test run establish behavior.
@@ -70,7 +71,7 @@ claude plugin update harness-gate@agent-plugin-marketplace
 Read checks record access to a guide. The independent reviewer and its consumer own the findings and verdict. Human-facing reports follow the writing skill and retain the original reviewer’s attribution. The hook fails open: an internal error allows the call and prints a warning. Known gaps:
 
 - Edits made through Bash.
-- Typing `/code-review` in Claude Code starts a review without the `Skill` tool event. The reviewer must apply both review standards at that entry point. Typing `/harness-gate:code-review` also produces no `Skill` event, so that skill's own instruction asks for the guide reads on that path.
+- Typing `/code-review` or `/harness-gate:code-review` in Claude Code starts a review without the `Skill` tool event, so the read gate never fires. The typed-review hook adds the instruction to read both guides, but nothing denies a review that skips the reads.
 - `javap` hidden inside `bash -c` or `$(...)`, or placed after options such as `sudo -u root`.
 - The new-script check, when `git add` runs in the same command as `git commit` or the commit runs in another directory.
 

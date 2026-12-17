@@ -22,7 +22,7 @@ NAMES_GATED_BY_CONTAINING_REVIEW = (
     "plugin:preview",
     "review",
 )
-ENTRY_SCRIPTS = ("record.py", "read_gate.py", "shell_guard.py")
+ENTRY_SCRIPTS = ("record.py", "read_gate.py", "shell_guard.py", "review_command.py")
 UNUSABLE_STDIN = ("{not json", "", "[1, 2]")
 
 
@@ -44,6 +44,10 @@ class MalformedStdinTest(support.ScriptTestCase):
 
     def test_given_unusable_stdin_when_shell_guard_runs_then_it_exits_zero_with_a_system_message_and_allows(self):
         self.assert_fails_open_on_unusable_stdin("shell_guard.py")
+
+    def test_given_unusable_stdin_when_review_command_runs_then_it_exits_zero_with_a_system_message_and_allows(self):
+        self.assert_fails_open_on_unusable_stdin("review_command.py")
+
 
 class ImportTest(unittest.TestCase):
     def import_script(self, script_name):
@@ -272,6 +276,22 @@ class SafePathTest(support.ScriptTestCase):
 
     def test_given_no_script_directory_on_the_path_when_shell_guard_gets_unusable_stdin_then_it_fails_open(self):
         self.assert_fails_open_without_script_directory("shell_guard.py")
+
+    def test_given_no_script_directory_on_the_path_when_review_command_gets_a_review_then_it_prints_the_context(self):
+        # Given
+        event = support.expansion_event("code-review")
+
+        # When
+        result = self.run_event_without_script_directory("review_command.py", event)
+
+        # Then
+        hook_output = self.output_of(result)["hookSpecificOutput"]
+        self.assertEqual("UserPromptExpansion", hook_output["hookEventName"])
+        self.assertIn("CLEAN_CODE.md", hook_output["additionalContext"])
+
+    def test_given_no_script_directory_on_the_path_when_review_command_gets_unusable_stdin_then_it_fails_open(self):
+        self.assert_fails_open_without_script_directory("review_command.py")
+
 
 if __name__ == "__main__":
     unittest.main()

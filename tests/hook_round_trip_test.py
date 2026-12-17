@@ -96,6 +96,30 @@ class RecordThenGateTest(support.ScriptTestCase):
                 # Then
                 self.assertEqual([], decisions)
 
+    def test_given_a_typed_review_command_when_the_registered_hooks_run_then_one_context_names_the_guides(self):
+        # Given the event a typed `/code-review low` produces, which has no Skill tool event behind it
+        event = support.expansion_event("code-review")
+
+        # When
+        decisions = self.registered_decisions(event)
+
+        # Then
+        self.assertEqual(1, len(decisions))
+        hook_output = decisions[0]["hookSpecificOutput"]
+        self.assertEqual("UserPromptExpansion", hook_output["hookEventName"])
+        for guide in ("CLEAN_CODE.md", "CLEAN_ARCHITECTURE.md"):
+            self.assertIn(os.path.join(os.path.realpath(REAL_DOCS_ROOT), guide), hook_output["additionalContext"])
+
+    def test_given_a_typed_command_that_is_not_a_review_when_the_registered_hooks_run_then_nothing_is_added(self):
+        # Given
+        event = support.expansion_event("simplify")
+
+        # When
+        decisions = self.registered_decisions(event)
+
+        # Then
+        self.assertEqual([], decisions)
+
     def test_given_every_guide_was_recorded_when_javap_is_run_then_shell_guard_still_denies_it(self):
         # Given
         self.record_all(guide_reads(*EVERY_GUIDE))

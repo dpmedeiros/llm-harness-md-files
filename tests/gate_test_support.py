@@ -148,6 +148,28 @@ def slash_command(name, actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID, 
     )
 
 
+def expansion_event(
+    command_name,
+    command_args="low",
+    command_source="bundled",
+    expansion_type="slash_command",
+    hook_event_name="UserPromptExpansion",
+    prompt_id=PROMPT_ID,
+    session_id=SESSION_ID,
+):
+    """`slash_command` plus the other fields Claude Code sends when a typed slash command expands, as a probe showed."""
+    event = slash_command(command_name, MAIN, prompt_id, session_id, expansion_type)
+    event.update(
+        hook_event_name=hook_event_name,
+        transcript_path="/work/transcript.jsonl",
+        permission_mode="default",
+        command_args=command_args,
+        command_source=command_source,
+        prompt=("/" + command_name + " " + command_args).strip(),
+    )
+    return event
+
+
 def pre_edit(path, tool_name="Edit", actor=MAIN, prompt_id=PROMPT_ID, session_id=SESSION_ID):
     path_field = "notebook_path" if tool_name == "NotebookEdit" else "file_path"
     return tool_event("PreToolUse", tool_name, {path_field: path}, actor, prompt_id, session_id)
@@ -279,11 +301,15 @@ class GateTestCase(unittest.TestCase):
         self.assertEqual(kind, decision["permissionDecision"])
         self.assertTrue(decision["permissionDecisionReason"])
 
+    def assert_prose_names_no_skill(self, prose):
+        """The text has no word "skill" and no qualified `plugin:name` id. Remove any file paths from it first."""
+        self.assertNotIn("skill", prose.lower())
+        self.assertIsNone(re.search(r"[\w-]+:[\w-]+", prose), "the text names a qualified skill id: " + prose)
+
     def assert_reason_points_to_no_skill(self, reason):
         """The reason lists guide paths on `- ` lines and, apart from those, names and mentions no skill."""
         prose = "\n".join(line for line in reason.splitlines() if not line.startswith("- "))
-        self.assertNotIn("skill", prose.lower())
-        self.assertIsNone(re.search(r"[\w-]+:[\w-]+", prose), "the reason names a qualified skill id: " + prose)
+        self.assert_prose_names_no_skill(prose)
         self.assertNotIn("harness-gate:code-review", reason)
         self.assertNotIn("covers the review standards", reason)
 

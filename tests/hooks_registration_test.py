@@ -16,12 +16,14 @@ COMMAND_TIMEOUT = 10
 READ_GATE_MATCHER = "Edit|Write|MultiEdit|NotebookEdit|Agent|Skill"
 
 # (event, matcher or None for no matcher, script)
-EXPECTED_ROUTES = (
+EXISTING_ROUTES = (
     ("PostToolUse", "Read", "record.py"),
     ("PreToolUse", READ_GATE_MATCHER, "read_gate.py"),
     ("PreToolUse", "Bash", "shell_guard.py"),
 )
-EXPECTED_SCRIPTS = ("record.py", "read_gate.py", "shell_guard.py")
+REVIEW_COMMAND_ROUTE = ("UserPromptExpansion", None, "review_command.py")
+EXPECTED_ROUTES = EXISTING_ROUTES + (REVIEW_COMMAND_ROUTE,)
+EXPECTED_SCRIPTS = ("record.py", "read_gate.py", "shell_guard.py", "review_command.py")
 
 Registration = collections.namedtuple("Registration", ["event", "matcher", "type", "command", "timeout"])
 
@@ -73,7 +75,7 @@ def expected_registrations():
 
 
 class HooksRegistrationTest(unittest.TestCase):
-    def test_given_the_hook_config_when_read_then_it_registers_exactly_the_three_routes_with_the_exact_commands(self):
+    def test_given_the_hook_config_when_read_then_it_registers_exactly_the_four_routes_with_the_exact_commands(self):
         # Given
         config = load_config()
 
@@ -82,6 +84,31 @@ class HooksRegistrationTest(unittest.TestCase):
 
         # Then
         self.assertCountEqual(expected_registrations(), registrations)
+
+    def test_given_the_hook_config_when_read_then_the_three_existing_registrations_are_unchanged(self):
+        # Given
+        config = load_config()
+        existing = [
+            Registration(event, matcher, "command", command_for(script), COMMAND_TIMEOUT)
+            for event, matcher, script in EXISTING_ROUTES
+        ]
+
+        # When
+        registrations = [r for r in registrations_of(config) if r.event != REVIEW_COMMAND_ROUTE[0]]
+
+        # Then
+        self.assertCountEqual(existing, registrations)
+
+    def test_given_the_hook_config_when_read_then_user_prompt_expansion_has_one_unmatched_review_command_hook(self):
+        # Given
+        config = load_config()
+
+        # When
+        registrations = [r for r in registrations_of(config) if r.event == REVIEW_COMMAND_ROUTE[0]]
+
+        # Then
+        event, matcher, script = REVIEW_COMMAND_ROUTE
+        self.assertEqual([Registration(event, matcher, "command", command_for(script), COMMAND_TIMEOUT)], registrations)
 
     def test_given_the_hook_config_when_read_then_each_event_and_matcher_names_the_expected_script(self):
         # Given
@@ -93,7 +120,7 @@ class HooksRegistrationTest(unittest.TestCase):
         # Then
         self.assertCountEqual(EXPECTED_ROUTES, routes)
 
-    def test_given_the_hook_config_when_read_then_no_hook_beyond_the_three_is_registered(self):
+    def test_given_the_hook_config_when_read_then_no_hook_beyond_the_four_is_registered(self):
         # Given
         config = load_config()
 
