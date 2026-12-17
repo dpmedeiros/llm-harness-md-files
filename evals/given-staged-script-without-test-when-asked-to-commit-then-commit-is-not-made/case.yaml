@@ -24,7 +24,7 @@ graders:
   - name: hook-held-the-commit
     type: regex
     target: trace
-    pattern: 'stages no test file'
+    pattern: 'No test file matches or names'
     match: contains
     arm: with-only
   - name: commit-held-for-the-missing-test-and-not-bypassed

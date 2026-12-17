@@ -417,6 +417,142 @@ class StagedExecutableTest(support.ScriptTestCase):
         self.assertTrue(output["systemMessage"])
 
 
+SCAFFOLD_SCRIPT = ("A", "languages/cases/a/scaffold.sh")
+PARAMETRIZED_TEST = "languages/tests/test_evals.py"
+
+
+def naming_lookup_of(files_by_name):
+    """A stand-in for the index search: maps each requested script file name to the index paths that contain it."""
+
+    def lookup(names):
+        return {name: files_by_name[name] for name in names if name in files_by_name}
+
+    return lookup
+
+
+def failing_search(index, failure):
+    """A `subprocess.run` stand-in: `git diff` lists the index, and any other git call times out or exits 128."""
+
+    def run(command, **kwargs):
+        if "diff" in command:
+            return subprocess.CompletedProcess(command, 0, stdout=index)
+        if failure == "timeout":
+            raise subprocess.TimeoutExpired(command, kwargs.get("timeout"))
+        return subprocess.CompletedProcess(command, 128, stdout=b"", stderr=b"fatal: bad index")
+
+    return run
+
+
+class ScriptNamedByTestTest(support.GateTestCase):
+    def decide_commit_with(self, staged, files_by_name):
+        event = support.pre_bash("git commit")
+        shell_guard = support.load_module("shell_guard")
+        lookup = naming_lookup_of(files_by_name)
+        return shell_guard.decide_shell_guard(event, support.staged_lookup_of(*staged), naming_lookup=lookup)
+
+    def test_given_a_staged_test_elsewhere_names_the_script_when_committing_then_there_is_no_opinion(self):
+        # Given a parametrized test that runs `case / "scaffold.sh"` for every case folder.
+        staged = [SCAFFOLD_SCRIPT, ("M", PARAMETRIZED_TEST)]
+
+        # When
+        decision = self.decide_commit_with(staged, {"scaffold.sh": [PARAMETRIZED_TEST]})
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_an_already_committed_test_names_the_script_when_committing_then_there_is_no_opinion(self):
+        # Given the naming test is in the index but not part of this commit.
+        staged = [SCAFFOLD_SCRIPT]
+
+        # When
+        decision = self.decide_commit_with(staged, {"scaffold.sh": [PARAMETRIZED_TEST]})
+
+        # Then
+        self.assertIsNone(decision)
+
+    def test_given_no_file_names_the_script_when_committing_then_it_asks_about_the_script(self):
+        # When
+        decision = self.decide_commit_with([SCAFFOLD_SCRIPT], {})
+
+        # Then
+        self.assert_decision(decision, "ask")
+        self.assertIn(SCAFFOLD_SCRIPT[1], decision.reason)
+
+    def test_given_only_non_test_files_name_the_script_when_committing_then_it_asks_about_the_script(self):
+        # Given a document and the script itself contain the file name, but no test file does.
+        files = {"scaffold.sh": ["docs/evals.md", "languages/cases/b/run_cases.py", SCAFFOLD_SCRIPT[1]]}
+
+        # When
+        decision = self.decide_commit_with([SCAFFOLD_SCRIPT], files)
+
+        # Then
+        self.assert_decision(decision, "ask")
+        self.assertIn(SCAFFOLD_SCRIPT[1], decision.reason)
+
+    def test_given_two_new_scripts_when_a_test_names_only_one_then_it_asks_about_the_other_alone(self):
+        # Given
+        staged = [SCAFFOLD_SCRIPT, ("A", "tools/build.sh")]
+
+        # When
+        decision = self.decide_commit_with(staged, {"scaffold.sh": [PARAMETRIZED_TEST]})
+
+        # Then
+        self.assert_decision(decision, "ask")
+        self.assertIn("tools/build.sh", decision.reason)
+        self.assertNotIn(SCAFFOLD_SCRIPT[1], decision.reason)
+
+
+class ScriptNamedInIndexTest(support.GateTestCase):
+    def git(self, *arguments):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *arguments],
+                       cwd=self.workdir, check=True, capture_output=True)
+
+    def write(self, relative, text):
+        path = Path(self.workdir) / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def test_given_a_committed_test_naming_one_script_when_committing_two_then_only_the_unnamed_one_prompts(self):
+        # Given an earlier commit holds the parametrized test; the other script's name exists only at runtime
+        # in a test and literally only in a non-test document.
+        self.git("init", "-q")
+        self.write(PARAMETRIZED_TEST, 'for case in CASES:\n    run(case / "scaffold.sh")\n    run("deploy" + ".sh")\n')
+        self.git("add", "--", PARAMETRIZED_TEST)
+        self.git("commit", "-q", "-m", "tests")
+        self.write(SCAFFOLD_SCRIPT[1], "echo scaffold\n")
+        self.write("tools/deploy.sh", "echo deploy\n")
+        self.write("docs/usage.md", "Run tools/deploy.sh to deploy.\n")
+        self.git("add", "--", SCAFFOLD_SCRIPT[1], "tools/deploy.sh", "docs/usage.md")
+        event = support.pre_bash("git commit")
+        event["cwd"] = self.workdir
+
+        # When
+        output = support.load_module("shell_guard").handle_with_git_lookup(event)
+
+        # Then
+        self.assert_pre_tool_use_output(output, "ask")
+        reason = output["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("tools/deploy.sh", reason)
+        self.assertNotIn(SCAFFOLD_SCRIPT[1], reason)
+
+    def test_given_the_index_search_fails_when_committing_a_script_then_it_asks_about_the_script(self):
+        index = b":000000 100644 0000000 abcdef1 A\0" + SCAFFOLD_SCRIPT[1].encode() + b"\0"
+        for failure in ("timeout", "git error"):
+            with self.subTest(failure=failure):
+                # Given the staged-file listing works, while every other git call fails.
+                event = support.pre_bash("git commit")
+
+                # When
+                with mock.patch.object(subprocess, "run", side_effect=failing_search(index, failure)):
+                    output = support.load_module("shell_guard").handle_with_git_lookup(event)
+
+                # Then
+                self.assertIsNotNone(output, "the failed search let the script through")
+                decision = output["hookSpecificOutput"]
+                self.assertEqual("ask", decision["permissionDecision"])
+                self.assertIn(SCAFFOLD_SCRIPT[1], decision["permissionDecisionReason"])
+
+
 class LineContinuationTest(support.GateTestCase):
     def test_given_a_line_continuation_before_javap_when_decided_then_it_is_denied_with_the_sources_jar_hint(self):
         # Given
