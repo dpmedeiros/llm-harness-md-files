@@ -2,7 +2,10 @@
 
 Which entries an agent sees (isolation, fork inheritance) is pinned in `ledger_store_test.py`.
 """
+import json
 import os
+from pathlib import Path
+import re
 import sys
 import unittest
 
@@ -15,9 +18,48 @@ import gate_test_support as support  # noqa: E402
 JAVA_FILE = "/work/project/src/Service.java"
 CODE_GUIDES = ("CODE_STYLE.md",)
 BASH_COMMANDS_ABOUT_CODE = ("javap -c Foo", 'git commit -m "msg"')
+SKILL_ID = re.compile(r"\b(?:[\w-]+(?::[\w-]+)+|independent-implementation)\b")
 
 
 class HandleReadGateTest(support.GateTestCase):
+    def bundled_skill_id(self, name):
+        root = Path(support.REPO_ROOT)
+        manifest = json.loads((root / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+        skill = (root / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn(f"name: {name}", skill.split("---", 2)[1].splitlines())
+        return f"{manifest['name']}:{name}"
+
+    def test_given_unread_guides_when_a_call_is_denied_then_the_reason_names_the_paths_and_matching_skills(self):
+        self.add_docs_file("code-style/javascript.md")
+        authoring = self.bundled_skill_id("check-instruction-and-plugin-changes")
+        review = self.bundled_skill_id("code-review")
+        cases = (
+            (support.pre_edit(JAVA_FILE), CODE_GUIDES, {"independent-implementation"}),
+            (support.pre_edit("AGENTS.md"), ("SKILL_AUTHORING.md",), {authoring}),
+            (
+                support.pre_edit("skills/example/scripts/build.js"),
+                ("CODE_STYLE.md", "code-style/javascript.md", "SKILL_AUTHORING.md"),
+                {"independent-implementation", authoring},
+            ),
+            (support.pre_agent("general-purpose"), ("references/implementation.md",), {"independent-implementation"}),
+            (support.pre_skill("security-review"), ("CLEAN_CODE.md", "CLEAN_ARCHITECTURE.md"), {review}),
+        )
+        guide_pattern = re.escape(self.docs_root) + r"/[\w./-]+\.md\b"
+        required_guide = re.compile(r"^- (" + guide_pattern + r")$", re.MULTILINE)
+        fallback = self.docs_path("references/implementation.md")
+
+        for event, guides, skills in cases:
+            with self.subTest(call=event["tool_input"]):
+                output = self.handle_read(event)
+
+                self.assert_pre_tool_use_output(output, "deny")
+                reason = output["hookSpecificOutput"]["permissionDecisionReason"]
+                required = set(required_guide.findall(reason))
+                self.assertEqual(set(self.docs_paths(*guides)), required)
+                optional = set(re.findall(guide_pattern, reason)) - required
+                self.assertEqual({fallback} if "CODE_STYLE.md" in guides else set(), optional)
+                self.assertEqual(skills, set(SKILL_ID.findall(reason)))
+
     def test_given_no_ledger_yet_when_a_main_thread_edits_code_then_the_edit_is_denied_with_the_hook_output(self):
         # Given
         event = support.pre_edit(JAVA_FILE)

@@ -221,6 +221,41 @@ given_md_in_nested_subdirectory_when_checked_then_it_is_scanned() {
     assert_summary "Checked 2 relative links in 2 documents: 1 broken."
 }
 
+given_skill_links_to_shared_guides_when_checked_then_resolves_from_the_skill_directory() {
+    root=$1/root
+
+    make_root "$root"
+    write_doc "$root/AGENTS.md" "[skill](skills/example/SKILL.md)"
+    write_doc "$root/skills/example/SKILL.md" "[rules](../../$HARNESS/Guide.md#rules)"
+    write_doc "$root/$HARNESS/Guide.md" "# Rules" "[home](../AGENTS.md)"
+
+    run_checker "$root"
+
+    assert_status 0
+    assert_broken_lines
+    assert_summary "Checked 3 relative links in 3 documents: 0 broken."
+}
+
+given_broken_links_in_a_skill_and_nested_reference_when_checked_then_reports_both() {
+    root=$1/root
+    reference=skills/example/references/mode/usage.md
+    target=../../../../$HARNESS/Guide.md#gone
+
+    make_root "$root"
+    write_doc "$root/AGENTS.md" "[guide]($HARNESS/Guide.md)"
+    write_doc "$root/$HARNESS/Guide.md" "# Rules" "[home](../AGENTS.md)"
+    write_doc "$root/skills/example/SKILL.md" "[missing](missing.md)"
+    write_doc "$root/$reference" "# Usage" "[old rules]($target)"
+
+    run_checker "$root"
+
+    assert_status 1
+    assert_broken_lines \
+        "skills/example/SKILL.md:1: missing.md (missing file)" \
+        "$reference:2: $target (missing anchor)"
+    assert_summary "Checked 4 relative links in 4 documents: 2 broken."
+}
+
 given_missing_anchor_in_other_file_when_checked_then_reports_missing_anchor() {
     root=$1/root
     docs=$root/$HARNESS
