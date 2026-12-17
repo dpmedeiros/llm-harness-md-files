@@ -27,6 +27,10 @@ Use the engineering-writing skill for all writing, including every reply in the 
 
 When the user asks for clarification, expresses confusion, corrects an explanation or design, or requests a handoff outside a walkthrough, read the [clarification and synchronization procedure](dpmedeiros-llm-harness/references/clarification.md).
 
+## Select review sources
+
+Before excluding a candidate source or catalog entry from a review set, read its content: at least its entry point and headings. Record the reason for each exclusion in the review input or report.
+
 ## Design reviews
 At the design review transition, apply the project’s required critique and architectural reduction criteria before seeking approval. Exercise independent architectural judgment when the user supplies a design. Evaluate it against the problem, constraints, and existing system. State your assessment and recommended approach, including where you disagree and why.
 
