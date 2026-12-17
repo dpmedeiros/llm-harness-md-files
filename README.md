@@ -52,7 +52,7 @@ claude plugin update harness-gate@agent-plugin-marketplace
 - **Read the guide first.** An agent's first code edit is denied until it has read `CODE_STYLE.md` and the applicable language guide. Architecture changes follow the detailed standard. The same gate covers editing an agent instruction file (`SKILL_AUTHORING.md`): a skill file, `AGENTS.md`, `CLAUDE.md`, a Markdown file directly under `agents/` or `commands/`, or a Markdown file under `hooks/` or `dpmedeiros-llm-harness/`. It also covers dispatching a coding agent (`references/implementation.md`) and running a code or security review skill (`CLEAN_CODE.md` and `CLEAN_ARCHITECTURE.md`). The project’s design transition owns architectural critique.
 - **Delegate code edits.** The main thread gets a prompt before it edits a code file.
 - **No `javap`.** The Bash tool denies it and points at the sources-jar procedure.
-- **New scripts need tests.** `git commit` prompts when a recognized new script lacks an associated staged test. The hook checks script entry points and conventional test names. The test writer and actual test run establish behavior.
+- **New scripts need tests.** `git commit` prompts when a recognized new script has no associated staged test and no test file in the git index names it. The hook checks script entry points, conventional test names and, for scripts those leave uncovered, test files that contain the script's file name. The test writer and actual test run establish behavior.
 
 Read checks record access to a guide. The independent reviewer and its consumer own the findings and verdict. Human-facing reports follow the writing skill and retain the original reviewer’s attribution. The hook fails open: an internal error allows the call and prints a warning. Known gaps:
 

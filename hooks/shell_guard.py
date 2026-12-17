@@ -2,11 +2,12 @@
 """Shell guard: a PreToolUse hook for Bash calls (rules 7 and 8).
 
 - Rule 7: a segment whose command word is `javap` is denied. Read the library's sources jar instead.
-- Rule 8: a `git commit` adding a script without a matching staged test asks for confirmation.
+- Rule 8: a `git commit` adding a script that no staged test matches and no test file in the index names asks for
+  confirmation.
 
 Every gate is a proxy: it proves a command matched, not that the command was understood. The checks are discipline
 aids, not security controls, so any internal error allows the call and prints a visible warning. The guard keeps no
-ledger and needs no guides directory. Git lookups in `staged_files` inspect the index.
+ledger and needs no guides directory. Git lookups in `staged_files` and `index_files_naming` inspect the index.
 
 Known gaps, not handled: `bash -c "javap X"`, `$(javap X)` and edits made through Bash.
 """
@@ -29,7 +30,7 @@ JAVAP_COMMAND = "javap"
 GIT_COMMAND = "git"
 GIT_COMMIT = "commit"
 GIT_OPTIONS_WITH_VALUE = frozenset(["-C", "-c"])
-GIT_TIMEOUT_SECONDS = 5  # Shared by the index and all probes within the ten-second hook.
+GIT_TIMEOUT_SECONDS = 5  # One deadline for the index, the probes and the name searches within the ten-second hook.
 ADDED_STATUS = "A"
 STAGED_TEST_STATUSES = frozenset(["A", "M"])
 TEST_DIRECTORIES = frozenset(["test", "tests"])
@@ -51,7 +52,7 @@ JAVAP_REASON = (
     "-Dartifact=<groupId>:<artifactId>:<version>:jar:sources), unzip it from the local repository and read the "
     ".java files instead."
 )
-COMMIT_REASON = "This commit stages no test file matching the following new scripts. Confirm the missing tests: "
+COMMIT_REASON = "No test file matches or names the following new scripts. Confirm the missing tests: "
 
 
 def git_subcommand(segment):
@@ -129,8 +130,26 @@ def matching_script(test_path, scripts_by_stem):
     return candidates[0] if len(candidates) == 1 else None
 
 
-def decide_commit(staged):
-    """Rule 8: ask about each newly added script that lacks a matching staged test."""
+def named_by_test(script, files_by_name):
+    """Whether a test file other than the script itself contains the script's file name."""
+    paths = files_by_name.get(os.path.basename(script), ())
+    return any(path != script and is_test_file(path) for path in paths)
+
+
+def uncovered_by_naming(scripts, naming_lookup):
+    """The scripts no test file in the index names. Without a lookup, every script stays uncovered."""
+    if naming_lookup is None:
+        return scripts
+    files_by_name = naming_lookup(sorted({os.path.basename(path) for path in scripts}))
+    return [path for path in scripts if not named_by_test(path, files_by_name)]
+
+
+def decide_commit(staged, naming_lookup=None):
+    """Rule 8: ask about each newly added script that no staged test matches and no indexed test names.
+
+    The name-and-location match runs first. `naming_lookup(names)` maps file names to the index paths containing them
+    and runs only for the scripts that match did not cover.
+    """
     entries = [StagedFile(*row) for row in staged]
     scripts = [
         entry.path for entry in entries if entry.status == ADDED_STATUS and not is_test_file(entry.path)
@@ -142,7 +161,7 @@ def decide_commit(staged):
     for path in scripts:
         scripts_by_stem.setdefault(PurePosixPath(path).stem, []).append(path)
     covered = {matching_script(entry.path, scripts_by_stem) for entry in entries if entry.status in STAGED_TEST_STATUSES}
-    uncovered = [path for path in scripts if path not in covered]
+    uncovered = uncovered_by_naming([path for path in scripts if path not in covered], naming_lookup)
     if not uncovered:
         return None
     return Decision(ASK, COMMIT_REASON + ", ".join(uncovered))
@@ -155,14 +174,14 @@ def decide_javap(segments):
     return None
 
 
-def decide_shell_guard(event, staged_lookup):
-    """Rules 7 and 8. The staged files are looked up only when a `git commit` segment is present."""
+def decide_shell_guard(event, staged_lookup, naming_lookup=None):
+    """Rules 7 and 8. The index is looked up only when a `git commit` segment is present."""
     segments = bash_segments((event.get("tool_input") or {}).get("command") or "")
     javap_decision = decide_javap(segments)
     if javap_decision is not None:
         return javap_decision
     if any(is_git_commit(segment) for segment in segments):
-        return decide_commit(staged_lookup())
+        return decide_commit(staged_lookup(), naming_lookup)
     return None
 
 
@@ -206,10 +225,9 @@ def parse_staged_files(output):
     return entries, probes
 
 
-def staged_files(cwd, failed_probes):
+def staged_files(cwd, failed_probes, deadline):
     """Return added and modified index entries, or [] when git cannot say."""
     command = ["git", "diff", "--cached", "--raw", "--diff-filter=AM", "-z"]
-    deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
     try:
         result = subprocess.run(
             command, cwd=cwd, capture_output=True, timeout=GIT_TIMEOUT_SECONDS
@@ -224,16 +242,40 @@ def staged_files(cwd, failed_probes):
     return entries
 
 
-def handle_shell_guard(event, staged_lookup):
+def index_files_containing(cwd, name, deadline):
+    """Return the index paths whose content contains `name` literally, or [] when git cannot say."""
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return []
+    # From a subdirectory git searches only that subtree and prints relative paths, so search from the top.
+    command = ["git", "grep", "--cached", "--no-color", "--full-name", "-I", "-l", "-F", "-z", "-e", name, "--", ":/"]
+    try:
+        result = subprocess.run(command, cwd=cwd, capture_output=True, timeout=remaining)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if result.returncode != 0:  # 1 means no match; any other status means git failed
+        return []
+    return [os.fsdecode(path) for path in result.stdout.split(b"\0") if path]
+
+
+def index_files_naming(cwd, deadline, names):
+    """Map each file name to the index paths containing it. A failed search maps to no paths."""
+    return {name: index_files_containing(cwd, name, deadline) for name in names}
+
+
+def handle_shell_guard(event, staged_lookup, naming_lookup=None):
     """Decide on one Bash call. Returns the hook's PreToolUse output as a dict, or None for no opinion."""
-    return pre_tool_use_output(decide_shell_guard(event, staged_lookup))
+    return pre_tool_use_output(decide_shell_guard(event, staged_lookup, naming_lookup))
 
 
 def handle_with_git_lookup(event):
     """Handle the event with the real staged-file lookup, run in the event's working directory."""
     failed_probes = []
-    lookup = functools.partial(staged_files, event.get("cwd"), failed_probes)
-    output = handle_shell_guard(event, lookup)
+    cwd = event.get("cwd")
+    deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
+    staged_lookup = functools.partial(staged_files, cwd, failed_probes, deadline)
+    naming_lookup = functools.partial(index_files_naming, cwd, deadline)
+    output = handle_shell_guard(event, staged_lookup, naming_lookup)
     if failed_probes:
         warning = "Harness gate could not read these staged executables: " + ", ".join(failed_probes)
         return {**(output or {}), "systemMessage": warning}

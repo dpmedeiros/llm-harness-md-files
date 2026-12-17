@@ -55,7 +55,7 @@ SessionStart can inject stdout as developer context, including after root compac
 | 5 | Read CLEAN_CODE.md and CLEAN_ARCHITECTURE.md before code/security review skills | Defer unless an observable, attributable pre-invocation event exists. A successful read of a review SKILL.md is not necessarily invocation. Keep AGENTS.md guidance. |
 | 6 | Architectural reduction review before plan exit | Defer absent an actual exit event. Do not gate update_plan or every Stop; keep written guidance. |
 | 7 | Deny javap command segment | Direct reuse for supported Bash path, subject to one integration smoke. |
-| 8 | Ask about newly staged scripts without staged tests | Deferred until native hook-initiated approval is supported. Keep the shared staged-file classifier and Claude ASK behavior; no Codex Git-index lookup for this rule. |
+| 8 | Ask about newly staged scripts that no test matches or names | Deferred until native hook-initiated approval is supported. Keep the shared staged-file classifier and Claude ASK behavior; no Codex Git-index lookup for this rule. |
 | 9 | Review report heading, block once | Reuse exact heading check and Stop serializer; defer shipping until review activation and report completion can be attributed. Only ship a narrower synchronous-review variant with explicit owner acceptance and evidence. |
 | 10 | Prompt read of WRITING.md at startup and after compaction | The standalone 0.4.2 portable manifest registers the existing hook. Discovery, trust and delivery were verified on Codex 0.175.0. |
 | 11 | Relative link/anchor test | Reuse unchanged. |
