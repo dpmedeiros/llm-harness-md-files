@@ -52,7 +52,7 @@ SessionStart can inject stdout as developer context, including after root compac
 | 2 | Read CODE_STYLE.md, CLEAN_ARCHITECTURE.md and applicable language guide before code edit | Conditional deny on observed edits with trustworthy successful-read attribution. No session-wide sharing across agents. |
 | 3 | Read SKILL_AUTHORING.md before editing SKILL.md or skills/<name>/** | Same prerequisites as row 2, independent of whether target is code. |
 | 4 | Read references/implementation.md before coding-capable dispatch | Conditional deny on spawn_agent. Validate arguments, caller identity and agent profile mapping. Do not reuse Claude's read-only profile list; unknown profiles are not established read-only. |
-| 5 | Read CLEAN_CODE.md and CLEAN_ARCHITECTURE.md before code/security review skills | Defer unless an observable, attributable pre-invocation event exists. A successful read of a review SKILL.md is not necessarily invocation. Keep AGENTS.md guidance. |
+| 5 | Read CLEAN_CODE.md and CLEAN_ARCHITECTURE.md before any skill whose last name segment contains "review", case-insensitively | Defer unless an observable, attributable pre-invocation event exists. A successful read of a review SKILL.md is not necessarily invocation. Keep AGENTS.md guidance. |
 | 6 | Architectural reduction review before plan exit | Defer absent an actual exit event. Do not gate update_plan or every Stop; keep written guidance. |
 | 7 | Deny javap command segment | Direct reuse for supported Bash path, subject to one integration smoke. |
 | 8 | Ask about newly staged scripts that no test matches or names | Deferred until native hook-initiated approval is supported. Keep the shared staged-file classifier and Claude ASK behavior; no Codex Git-index lookup for this rule. |
