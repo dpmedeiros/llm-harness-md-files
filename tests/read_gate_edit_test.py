@@ -24,8 +24,25 @@ NOTEBOOK_PATH = "analysis.ipynb"
 
 MOVED_HELPERS = ("is_skill_file", "guide_path", "language_guides")
 
+AGENTS_FILE = "/work/project/AGENTS.md"
+AGENT_DEFINITION_FILE = "/work/project/plugins/review/agents/reviewer.md"
+
 SKILL_FILES = (SKILL_FILE, LOOSE_SKILL_FILE, SKILL_REFERENCE_FILE, SKILL_SCRIPT_FILE)
 NON_SKILL_FILES = (SKILLS_INDEX_FILE, MARKDOWN_FILE, JAVA_FILE)
+OTHER_INSTRUCTION_FILES = (
+    AGENTS_FILE,
+    "/work/project/plugins/review/CLAUDE.md",
+    AGENT_DEFINITION_FILE,
+    "/work/project/commands/ship.MD",
+    "/work/project/hooks/prompts/reminder.md",
+    "/work/project/dpmedeiros-llm-harness/code-style/testing.md",
+)
+NON_INSTRUCTION_FILES = (
+    SKILLS_INDEX_FILE, MARKDOWN_FILE, "/work/project/README.md", "/work/project/agents/sub/notes.md",
+    "/work/project/Agents/reviewer.md", "/work/project/docs/claude.md", "/work/project/hooks/hooks.json",
+    "/work/project/hooks/read_gate.py", "/work/project/MY_AGENTS.md", "/work/project/pre-hooks/x.md",
+    "/work/project/my-agents/x.md", "/work/project/dpmedeiros-llm-harness/x.json",
+)
 
 CODE_GUIDES = ("CODE_STYLE.md",)
 SKILL_AUTHORING_GUIDE = "SKILL_AUTHORING.md"
@@ -457,6 +474,54 @@ class SkillAuthoringGateTest(support.GateTestCase):
         # Then
         self.assertIsNone(decision)
 
+    def test_given_each_other_instruction_file_when_authoring_guide_unread_then_it_is_denied_naming_the_guide(self):
+        for path in OTHER_INSTRUCTION_FILES:
+            with self.subTest(path=path):
+                # Given
+                event = support.pre_edit(path)
+
+                # When
+                decision = self.decide_read(event)
+
+                # Then
+                self.assert_denied_naming(decision, self.docs_path("SKILL_AUTHORING.md"))
+                self.assert_reason_omits(decision, *self.docs_paths(*CODE_GUIDES))
+
+    def test_given_each_edit_tool_when_agents_md_is_edited_with_the_authoring_guide_unread_then_it_is_denied(self):
+        for tool_name in EDIT_TOOLS:
+            with self.subTest(tool_name=tool_name):
+                # Given
+                event = support.pre_edit(AGENTS_FILE, tool_name=tool_name)
+
+                # When
+                decision = self.decide_read(event)
+
+                # Then
+                self.assert_denied_naming(decision, self.docs_path("SKILL_AUTHORING.md"))
+
+    def test_given_a_subagent_agent_definition_edit_when_authoring_guide_unread_then_it_is_denied(self):
+        # Given
+        event = support.pre_edit(AGENT_DEFINITION_FILE, actor=support.SUBAGENT)
+
+        # When
+        decision = self.decide_read(event)
+
+        # Then
+        self.assert_denied_naming(decision, self.docs_path("SKILL_AUTHORING.md"))
+
+    def test_given_the_authoring_guide_was_read_when_the_main_thread_edits_each_instruction_file_then_it_is_allowed(self):
+        for path in OTHER_INSTRUCTION_FILES:
+            with self.subTest(path=path):
+                # Given
+                reads = self.docs_reads(SKILL_AUTHORING_GUIDE)
+                event = support.pre_edit(path)
+
+                # When
+                decision = self.decide_read(event, after=reads)
+
+                # Then
+                self.assertIsNone(decision)
+
 
 def defining_module(module, name):
     """The name of the module that defines the attribute, or None when the attribute is missing."""
@@ -497,6 +562,29 @@ class IsSkillFileTest(unittest.TestCase):
 
                 # When
                 result = self.read_gate().is_skill_file(path)
+
+                # Then
+                self.assertFalse(result)
+
+
+class IsInstructionFileTest(unittest.TestCase):
+    def read_gate(self):
+        return support.load_module("read_gate")
+
+    def test_given_skill_files_and_other_agent_instruction_files_when_checked_then_they_are_instruction_files(self):
+        for path in SKILL_FILES + OTHER_INSTRUCTION_FILES:
+            with self.subTest(path=path):
+                # When
+                result = self.read_gate().is_instruction_file(path)
+
+                # Then
+                self.assertTrue(result)
+
+    def test_given_other_markdown_and_non_markdown_files_when_checked_then_they_are_not_instruction_files(self):
+        for path in NON_INSTRUCTION_FILES:
+            with self.subTest(path=path):
+                # When
+                result = self.read_gate().is_instruction_file(path)
 
                 # Then
                 self.assertFalse(result)
