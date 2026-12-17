@@ -42,6 +42,10 @@ LANGUAGE_STEMS = {
 }
 SKILL_FILE_NAME = "SKILL.md"
 SKILLS_DIRECTORY = "skills"
+INSTRUCTION_FILE_NAMES = frozenset(["AGENTS.md", "CLAUDE.md"])
+DIRECT_CHILD_INSTRUCTION_DIRECTORIES = frozenset(["agents", "commands"])
+NESTED_INSTRUCTION_DIRECTORIES = frozenset(["hooks", DOCS_DIR_NAME])
+MARKDOWN_EXTENSION = ".md"
 
 CODE_EDIT_GUIDES = ("CODE_STYLE.md",)
 SKILL_EDIT_GUIDES = ("SKILL_AUTHORING.md",)
@@ -87,6 +91,22 @@ def is_skill_file(path):
     return parts[-1] == SKILL_FILE_NAME or SKILLS_DIRECTORY in parts[:-2]
 
 
+def is_instruction_file(path):
+    """A file whose text agents load as instructions: a skill file, `AGENTS.md` or `CLAUDE.md`, or a Markdown file
+    directly under `agents` or `commands`, or anywhere under `hooks` or the harness guides directory."""
+    if is_skill_file(path):
+        return True
+    parts = path.split("/")
+    if parts[-1] in INSTRUCTION_FILE_NAMES:
+        return True
+    if extension_of(path) != MARKDOWN_EXTENSION:
+        return False
+    directories = parts[:-1]
+    if directories and directories[-1] in DIRECT_CHILD_INSTRUCTION_DIRECTORIES:
+        return True
+    return any(directory in NESTED_INSTRUCTION_DIRECTORIES for directory in directories)
+
+
 def language_guides(path, docs_root):
     """The `code-style/<language>.md` guide for this file, only when that guide exists under `docs_root`.
 
@@ -100,12 +120,12 @@ def language_guides(path, docs_root):
 
 
 def required_edit_guides(path, docs_root):
-    """Guides an edit of `path` needs: code guides for a code file, the authoring guide for a skill file."""
+    """Guides an edit of `path` needs: code guides for a code file, the authoring guide for an agent instruction file."""
     guides = []
     if is_code_file(path):
         guides.extend(CODE_EDIT_GUIDES)
         guides.extend(language_guides(path, docs_root))
-    if is_skill_file(path):
+    if is_instruction_file(path):
         guides.extend(SKILL_EDIT_GUIDES)
     return guides
 
