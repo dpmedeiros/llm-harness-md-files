@@ -2,6 +2,8 @@
 
 Apply the skill sections when creating or editing an agent skill. Apply [Review instruction changes](#review-instruction-changes) and [One authoritative home per rule](#one-authoritative-home-per-rule) to any agent instruction file. Apply [Plugin versions](#plugin-versions) and [Plugin dependencies](#plugin-dependencies) when changing a plugin or any of its bundled files.
 
+When creating or editing a skill, use the available Skill Creator or equivalent unless the user specifies otherwise. These checks still apply when the host has no creator.
+
 ## Progressive disclosure
 
 Keep the purpose, common steps and constraints needed on every invocation in `SKILL.md`. Put substantial detail for a particular mode, provider, format or unusual case in a focused reference, with a precise pointer that says when to read it. Read only the references needed for the current task.

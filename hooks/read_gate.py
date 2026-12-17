@@ -71,13 +71,27 @@ def guide_path(docs_root, relative):
     return os.path.join(docs_root, *relative.split("/"))
 
 
+def skill_hint(relative):
+    if relative in AGENT_DISPATCH_GUIDES:
+        return "If the independent-implementation skill is unavailable, the guide links to its procedure."
+    if relative in REVIEW_GUIDES:
+        return "The harness-gate:code-review skill covers the review standards."
+    if relative in SKILL_EDIT_GUIDES:
+        return "The harness-gate:check-instruction-and-plugin-changes skill covers instruction changes."
+    return (
+        "The independent-implementation skill covers code changes. If the skill is unavailable, "
+        f"{DOCS_DIR_NAME}/{AGENT_DISPATCH_GUIDES[0]} links to its procedure."
+    )
+
+
 def deny_unread(state, docs_root, relatives, action):
     """A deny naming every guide in `relatives` that was not read, or None when all were read."""
     unread = [relative for relative in relatives if not was_read(state, relative)]
     if not unread:
         return None
     listing = "\n".join("- " + guide_path(docs_root, relative) for relative in unread)
-    return Decision(DENY, "Read these files in full before " + action + ", then retry:\n" + listing)
+    hints = "\n".join(dict.fromkeys(skill_hint(relative) for relative in unread))
+    return Decision(DENY, f"Read these files in full before {action}, then retry.\n{listing}\n{hints}")
 
 
 def edited_path(event):

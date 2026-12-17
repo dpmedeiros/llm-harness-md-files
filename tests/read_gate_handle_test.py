@@ -3,6 +3,7 @@
 Which entries an agent sees (isolation, fork inheritance) is pinned in `ledger_store_test.py`.
 """
 import os
+import re
 import sys
 import unittest
 
@@ -15,9 +16,34 @@ import gate_test_support as support  # noqa: E402
 JAVA_FILE = "/work/project/src/Service.java"
 CODE_GUIDES = ("CODE_STYLE.md",)
 BASH_COMMANDS_ABOUT_CODE = ("javap -c Foo", 'git commit -m "msg"')
+ROUTING_SKILLS = {"independent-implementation", "check-instruction-and-plugin-changes", "code-review"}
 
 
 class HandleReadGateTest(support.GateTestCase):
+    def test_given_unread_guides_when_a_call_is_denied_then_the_reason_names_the_paths_and_matching_skills(self):
+        self.add_docs_file("code-style/javascript.md")
+        cases = (
+            (support.pre_edit(JAVA_FILE), CODE_GUIDES, {"independent-implementation"}),
+            (support.pre_edit("AGENTS.md"), ("SKILL_AUTHORING.md",), {"check-instruction-and-plugin-changes"}),
+            (
+                support.pre_edit("skills/example/scripts/build.js"),
+                ("CODE_STYLE.md", "code-style/javascript.md", "SKILL_AUTHORING.md"),
+                {"independent-implementation", "check-instruction-and-plugin-changes"},
+            ),
+            (support.pre_agent("general-purpose"), ("references/implementation.md",), {"independent-implementation"}),
+            (support.pre_skill("security-review"), ("CLEAN_CODE.md", "CLEAN_ARCHITECTURE.md"), {"code-review"}),
+        )
+        guide_pattern = re.escape(self.docs_root) + r"/[\w./-]+\.md\b"
+
+        for event, guides, skills in cases:
+            with self.subTest(call=event["tool_input"]):
+                output = self.handle_read(event)
+
+                self.assert_pre_tool_use_output(output, "deny")
+                reason = output["hookSpecificOutput"]["permissionDecisionReason"]
+                self.assertEqual(set(self.docs_paths(*guides)), set(re.findall(guide_pattern, reason)))
+                self.assertEqual(skills, ROUTING_SKILLS.intersection(re.findall(r"[\w-]+", reason)))
+
     def test_given_no_ledger_yet_when_a_main_thread_edits_code_then_the_edit_is_denied_with_the_hook_output(self):
         # Given
         event = support.pre_edit(JAVA_FILE)

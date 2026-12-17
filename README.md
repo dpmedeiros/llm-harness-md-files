@@ -1,15 +1,28 @@
 # llm-harness-md-files
 
-Personal global instructions for coding agents. The instructions and docs are plain Markdown that any harness reading `AGENTS.md` can use. `install.sh` installs them into any config directory; the `CLAUDE.md` it writes matters only to Claude Code. The repository includes guidance for writing, reviewing and styling code and a statistical fingerprint of my writing voice.
+The shared `AGENTS.md` contains two session defaults. Install the Harness Gate plugin to make the task-specific skills discoverable in Codex or Claude Code. The plugin also bundles the guides its hooks check.
 
-## Writing and design plugins
+## Skills and companion plugins
 
-- Install Engineering Writing for documentation, technical explanations and other engineering communication. [Engineering Writing installation](https://github.com/dpmedeiros/agent-engineering-writing-plugin#install-the-skills)
-- Install Design Walkthrough for architectural reduction reviews. [Design Walkthrough installation](https://github.com/dpmedeiros/agent-design-walkthrough-plugin#install-in-codex)
+Harness Gate supplies these skills. Keep the whole plugin together so relative links to the shared guides resolve.
+
+| Task | Skill |
+| --- | --- |
+| Check changes to instructions or plugin packages alongside the host's authoring tools | [Check instruction and plugin changes](skills/check-instruction-and-plugin-changes/SKILL.md) |
+| Select sources for a review | [Review sources](skills/review-sources/SKILL.md) |
+| Review a local change, pull request or merge request | [Code review](skills/code-review/SKILL.md) |
+| Inspect a Java dependency | [Inspect Java dependencies](skills/inspect-java-dependencies/SKILL.md) |
+| Choose how to access Jira | [Jira](skills/jira/SKILL.md) |
+
+For the full workflow, install the companion plugins from the same marketplace.
+
+- [Independent Implementation](https://github.com/dpmedeiros/agent-independent-implementation-plugin#install) coordinates coding roles, applies the shared coding standards and runs required independent reviews.
+- [Engineering Writing](https://github.com/dpmedeiros/agent-engineering-writing-plugin#install-the-skills) covers every reply, review reports, clarifications and handoffs.
+- [Design Walkthrough](https://github.com/dpmedeiros/agent-design-walkthrough-plugin#install-in-codex) covers design critique and document updates during walkthroughs.
 
 ## Install
 
-Every harness needs the same two links in its config directory: `AGENTS.md` and the `dpmedeiros-llm-harness/` directory it points to. The paths in `AGENTS.md` are relative to its own directory, so the two must sit side by side.
+For skills and hooks, use the plugin installation commands for [Claude Code](#hooks-plugin-claude-code) or [Codex](#hooks-plugin-codex). The optional `install.sh` links the session defaults and shared guides into a config directory. Hosts that read only `AGENTS.md` receive just the two defaults. The script leaves plugin installation to the host.
 
 ### Claude Code
 
@@ -31,7 +44,7 @@ Run `./install.sh <config-dir>` with the harness's config directory. It makes th
 
 ## Hooks plugin (Claude Code)
 
-The repository is also a Claude Code plugin, `harness-gate`, whose hooks enforce the rules in `AGENTS.md` that a script can check. The Codex package is described below.
+The `harness-gate` hooks check guide reads and selected shell commands. When a required guide is missing from the agent's read history, the hook names the file and the applicable skill.
 
 Install Harness Gate from the shared marketplace. If you installed it from this repository's old marketplace, remove that copy before installing from the shared catalog. [Agent Plugin Marketplace](https://github.com/dpmedeiros/agent-plugin-marketplace)
 
@@ -76,15 +89,13 @@ codex plugin add harness-gate@agent-plugin-marketplace
 
 Start a new session. In Codex Desktop, select **Review hooks** in the composer or open **Settings → Hooks**. In the interactive CLI, use `/hooks`. Review the Bash hook there before trusting it. If it does not appear, check that `harness-gate@agent-plugin-marketplace` is installed and that its displayed source ends in `hooks/codex/hooks.json`. If Codex marks the hook as changed after a plugin update, review the new definition before trusting it. [Codex hook trust](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)
 
-The harness instructions and installed skills document guide reads, delegation, reviews, plan exit, and staged tests. The original Codex hook release deferred enforcement of those rules. The standalone Engineering Writing plugin supplies its own session-start hook. [Supported and deferred rules](codex-hook-plugin-plan.md#codex-01750-implementation-scope)
+In Codex the skills guide edits, delegation and reviews. The Codex hook checks only the shell command described above. [Supported and deferred rules](codex-hook-plugin-plan.md#codex-01750-implementation-scope)
 
 ## What's in the repo
 
-- `AGENTS.md` holds the top-level rules and routes tasks to the relevant skills and guides in `dpmedeiros-llm-harness/`.
-- [Code review](skills/code-review/SKILL.md) applies the shared standards to local changes and GitHub or GitLab reviews. [Inspect Java dependencies](skills/inspect-java-dependencies/SKILL.md) uses source JARs and versioned documentation.
 - `dpmedeiros-llm-harness/CODE_STYLE.md` has language-agnostic defaults for writing and refactoring code, with test-authoring rules in `dpmedeiros-llm-harness/code-style/testing.md`.
 - `dpmedeiros-llm-harness/CLEAN_CODE.md` is a cribbed summary of Robert C. Martin's *Clean Code*, used as a review checklist. `CLEAN_ARCHITECTURE.md` states the *Clean Architecture* principles as the standard that code edits and reviews follow.
-- `dpmedeiros-llm-harness/SKILL_AUTHORING.md` has the rules for writing Claude Code skill files.
+- `dpmedeiros-llm-harness/SKILL_AUTHORING.md` covers instruction review, skill checks and plugin releases on both hosts.
 - `voice-fingerprint.sanitized.json` is the voice fingerprint described below.
 
 ## Voice fingerprint

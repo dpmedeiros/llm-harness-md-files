@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks that every relative Markdown link in AGENTS.md and in dpmedeiros-llm-harness/**/*.md resolves.
+# Checks relative Markdown links in AGENTS.md and documents under dpmedeiros-llm-harness/ and skills/ when present.
 # Run from any directory with: sh tests/links_test.sh [ROOT]
 #
 # ROOT is the directory that holds AGENTS.md and dpmedeiros-llm-harness/. It defaults to the repository root, found
@@ -92,7 +92,11 @@ is_harness_root() {
 
 # Lists the documents under check, one path per line, relative to the current directory.
 list_documents() {
-    find -H AGENTS.md "$HARNESS_DIR" -type f -name '*.md' | sort
+    set -- AGENTS.md "$HARNESS_DIR"
+    if [ -d skills ]; then
+        set -- "$@" skills
+    fi
+    find -H "$@" -type f -name '*.md' | sort
 }
 
 count_documents() {
