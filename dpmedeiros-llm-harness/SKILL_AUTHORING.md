@@ -1,6 +1,6 @@
 # Skill and plugin authoring
 
-Apply the skill sections when creating or editing an agent skill. Apply [Plugin versions](#plugin-versions) and [Plugin dependencies](#plugin-dependencies) when changing a plugin or any of its bundled files.
+Apply the skill sections when creating or editing an agent skill. Apply [Review instruction changes](#review-instruction-changes) and [One authoritative home per rule](#one-authoritative-home-per-rule) to any agent instruction file. Apply [Plugin versions](#plugin-versions) and [Plugin dependencies](#plugin-dependencies) when changing a plugin or any of its bundled files.
 
 ## Progressive disclosure
 
@@ -13,6 +13,8 @@ When moving rules, follow [one authoritative home per rule](#one-authoritative-h
 ## One authoritative home per rule
 
 State each rule fully in its owning file or section. At consuming steps, use a precise pointer that names when to read it. Preserve trigger conditions, required actions, exceptions and completion criteria when moving a rule.
+
+When you change what a rule requires, search the repository, and any plugin or guide that loads it, for its other statements before verifying. Update each one, or replace it with a pointer to the owner, in the same change.
 
 A checklist that paraphrases an existing rule creates another copy. In final verification, name the files or sections to reread. Use checkboxes for requirements stated nowhere else, such as build commands. Compare checklists across the skill's files and replace repeated rules with pointers to their owner.
 
@@ -27,6 +29,12 @@ Name the annotation, pattern or command to use. Explain framework mechanics only
 ## Evaluate description changes
 
 When comparing skill descriptions, run at least one held-out case whose prompt shares no wording with the change, alongside the cases the change targets. Trust a gain only when the held-out case improves or holds steady.
+
+## Review instruction changes
+
+An agent instruction file is any file whose text agents load as instructions. Examples include skills and their references, agent definitions, commands and prompts, hook-injected text, `AGENTS.md`, `CLAUDE.md`, and the guides they link to as rules. Its text is the behavior, so don't skip review on a change to one as a documentation-only change.
+
+Before handing the change off, get an independent implementation review in a fresh read-only session. When the independent-implementation plugin is installed, follow its review procedure. Otherwise, give a fresh reviewer without write tools the requirements, the diff and the check results, and ask for findings and a pass or changes-required verdict. If you can't start such a session, report the change as unreviewed and ask the user to run the review before merging. Resolve blocking and major findings and get the review again before handoff.
 
 ## Plugin versions
 

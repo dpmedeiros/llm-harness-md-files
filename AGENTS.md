@@ -10,6 +10,8 @@ Prefer your org's JIRA CLI tool over MCP when one is available
 ## Skill Authoring
 When creating or editing a skill, use the `/skill-creator` skill (if running Claude, or another similar skill if available) unless otherwise stated, and read [SKILL_AUTHORING.md](dpmedeiros-llm-harness/SKILL_AUTHORING.md) before touching a skill file. Its rules apply whether or not skill-creator is invoked.
 
+Before editing any agent instruction file, including a skill, agent definition, hook-injected text, `AGENTS.md`, `CLAUDE.md` or a guide they load as rules, read [Review instruction changes](dpmedeiros-llm-harness/SKILL_AUTHORING.md#review-instruction-changes) and [One authoritative home per rule](dpmedeiros-llm-harness/SKILL_AUTHORING.md#one-authoritative-home-per-rule), and apply them before handoff.
+
 ## Plugin authoring
 
 Before changing a plugin or its bundled files, read [Plugin versions](dpmedeiros-llm-harness/SKILL_AUTHORING.md#plugin-versions) and follow the plugin's release instructions.
