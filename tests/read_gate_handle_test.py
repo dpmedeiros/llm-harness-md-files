@@ -45,6 +45,8 @@ class HandleReadGateTest(support.GateTestCase):
             (support.pre_skill("security-review"), ("CLEAN_CODE.md", "CLEAN_ARCHITECTURE.md"), {review}),
         )
         guide_pattern = re.escape(self.docs_root) + r"/[\w./-]+\.md\b"
+        required_guide = re.compile(r"^- (" + guide_pattern + r")$", re.MULTILINE)
+        fallback = self.docs_path("references/implementation.md")
 
         for event, guides, skills in cases:
             with self.subTest(call=event["tool_input"]):
@@ -52,7 +54,10 @@ class HandleReadGateTest(support.GateTestCase):
 
                 self.assert_pre_tool_use_output(output, "deny")
                 reason = output["hookSpecificOutput"]["permissionDecisionReason"]
-                self.assertEqual(set(self.docs_paths(*guides)), set(re.findall(guide_pattern, reason)))
+                required = set(required_guide.findall(reason))
+                self.assertEqual(set(self.docs_paths(*guides)), required)
+                optional = set(re.findall(guide_pattern, reason)) - required
+                self.assertEqual({fallback} if "CODE_STYLE.md" in guides else set(), optional)
                 self.assertEqual(skills, set(SKILL_ID.findall(reason)))
 
     def test_given_no_ledger_yet_when_a_main_thread_edits_code_then_the_edit_is_denied_with_the_hook_output(self):
