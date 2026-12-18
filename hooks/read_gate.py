@@ -53,7 +53,7 @@ AGENT_DISPATCH_GUIDES = ("references/implementation.md",)
 REVIEW_GUIDES = ("CLEAN_CODE.md", "CLEAN_ARCHITECTURE.md")
 
 NON_CODING_AGENT_TYPES = frozenset([
-    "Explore", "Plan", "claude-code-guide", "statusline-setup", "web-fetch", "agile-workflow:administrative-agent",
+    "Explore", "Plan", "claude-code-guide", "statusline-setup", "web-fetch",
 ])
 
 DELEGATE_REASON = (
