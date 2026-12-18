@@ -1,6 +1,6 @@
 {
   "name": "harness-gate",
-  "version": "0.1.35",
+  "version": "0.1.32",
   "description": "Check instruction and plugin changes, select review sources, review code, inspect Java dependencies and choose Jira tools. Includes guide and shell hooks.",
   "author": {
     "name": "Daniel Medeiros"

@@ -2,8 +2,6 @@
 
 The shared `AGENTS.md` contains two session defaults. Install the Harness Gate plugin to make the task-specific skills discoverable in Codex or Claude Code. The plugin also bundles the guides its hooks check.
 
-We strongly recommend the shared guide for understanding which engineering checks tools can enforce and which decisions still need a person. [Engineering workflows guide](https://github.com/dpmedeiros/agent-plugin-marketplace/blob/main/docs/engineering-workflows.md)
-
 ## Skills and companion plugins
 
 Harness Gate supplies these skills. Keep the whole plugin together so relative links to the shared guides resolve.
@@ -21,16 +19,6 @@ For the full workflow, install the companion plugins from the same marketplace.
 - [Independent Implementation](https://github.com/dpmedeiros/agent-independent-implementation-plugin#install) coordinates coding roles, applies the shared coding standards and runs required independent reviews.
 - [Engineering Writing](https://github.com/dpmedeiros/agent-engineering-writing-plugin#install-the-skills) covers every reply, review reports, clarifications and handoffs.
 - [Design Walkthrough](https://github.com/dpmedeiros/agent-design-walkthrough-plugin#install-in-codex) covers design critique and document updates during walkthroughs.
-
-## Example prompts
-
-**Check agent instructions**
-
-> Use Harness Gate to check the staged changes to our agent instructions. Flag conflicting or repeated rules and tell me whether the plugin version needs a bump.
-
-**Review a local change**
-
-> Use Harness Gate to review this branch against `main`. Report findings with file and line references. Keep the review read-only.
 
 ## Install
 
