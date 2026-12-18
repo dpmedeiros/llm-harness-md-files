@@ -2,6 +2,8 @@
 
 The shared `AGENTS.md` contains two session defaults. Install the Harness Gate plugin to make the task-specific skills discoverable in Codex or Claude Code. The plugin also bundles the guides its hooks check.
 
+We strongly recommend the shared guide for understanding which engineering checks tools can enforce and which decisions still need a person. [Engineering workflows guide](https://github.com/dpmedeiros/agent-plugin-marketplace/blob/main/docs/engineering-workflows.md)
+
 ## Skills and companion plugins
 
 Harness Gate supplies these skills. Keep the whole plugin together so relative links to the shared guides resolve.
