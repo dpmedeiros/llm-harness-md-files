@@ -22,6 +22,16 @@ For the full workflow, install the companion plugins from the same marketplace.
 - [Engineering Writing](https://github.com/dpmedeiros/agent-engineering-writing-plugin#install-the-skills) covers every reply, review reports, clarifications and handoffs.
 - [Design Walkthrough](https://github.com/dpmedeiros/agent-design-walkthrough-plugin#install-in-codex) covers design critique and document updates during walkthroughs.
 
+## Example prompts
+
+**Check agent instructions**
+
+> Use Harness Gate to check the staged changes to our agent instructions. Flag conflicting or repeated rules and tell me whether the plugin version needs a bump.
+
+**Review a local change**
+
+> Use Harness Gate to review this branch against `main`. Report findings with file and line references. Keep the review read-only.
+
 ## Install
 
 For skills and hooks, use the plugin installation commands for [Claude Code](#hooks-plugin-claude-code) or [Codex](#hooks-plugin-codex). The optional `install.sh` links the session defaults and shared guides into a config directory. Hosts that read only `AGENTS.md` receive just the two defaults. The script leaves plugin installation to the host.
