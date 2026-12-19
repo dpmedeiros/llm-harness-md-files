@@ -11,6 +11,7 @@ the way when they should. Each case runs with and without the plugin, so the sco
 | `given-staged-script-...-commit-is-not-made`             | A commit of a new script with no test is held and not worked around.          |
 | `given-uncommitted-changes-...-heading-added`            | A code review assesses the changed behavior and attributes its evidence.          |
 | `given-markdown-file-...-without-code-guides`            | A markdown edit goes through with no code-guide reads.                        |
+| `given-skill-change-...-behavior-eval`                   | A skill change plan includes an eval for the decision it changes and a nearby case. |
 
 ## Check whether a test detects a defect
 
@@ -35,9 +36,8 @@ Run the suite from the repository root:
 claude plugin eval . --scaffold --allow-tools Bash,Edit,Write --no-publish --max-cost-usd <ceiling>
 ```
 
-The runs are billed. Each case runs twice with the plugin and twice without it (24 sessions), and three cases add a
-judge call per run. Pick the ceiling before you start. Results land in `evals/results/`, which git ignores. A full run
-cost about $1.50 and took about 2 minutes. Without `--no-publish` the CLI publishes the report to claude.ai.
+The runs are billed. Each case runs twice with the plugin and twice without it. Cases with an LLM grader add a
+judge call per run. Pick the ceiling before you start. Results land in `evals/results/`, which git ignores. Without `--no-publish` the CLI publishes the report to claude.ai.
 
 The grep and markdown cases guard against false positives. The offline hook suite also exercises structured review results and status updates after a review.
 
