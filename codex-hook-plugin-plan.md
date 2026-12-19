@@ -1,6 +1,10 @@
 # Plan: Codex hooks for the Harness Gate policy
 
-This document records the December 2026 Codex hook investigation. The Java hooks and the Claude Code authoring, implementation and review hooks now ship with [Independent Implementation](https://github.com/dpmedeiros/agent-independent-implementation-plugin#inspect-java-dependencies).
+This archive records the December 2026 Codex hook investigation. Maintain the current procedures in the owning projects:
+
+- [Independent Implementation](https://github.com/dpmedeiros/agent-independent-implementation-plugin/blob/main/evals/README.md#verify-the-codex-hook) owns the Java hook verification and the criteria for revisiting the deferred Codex workflow checks (rows 1–5, 7 and 8).
+- [Engineering Writing](https://github.com/dpmedeiros/agent-engineering-writing-plugin/blob/main/docs/codex-hook-verification.md) owns the startup and compaction checks for the writing reminder (row 10).
+- [Design Walkthrough](https://github.com/dpmedeiros/agent-design-walkthrough-plugin#run-an-architectural-reduction-review) owns the architectural reduction review procedure. The old plan-exit hook (row 6) and review-heading hook (row 9) are retired. The relative link checker (row 11) remains in this archive.
 
 **December 19, 2026 status.** The two Codex hooks shipped. Independent Implementation 0.2.25 owns the Java check (row 7). Engineering Writing 0.5.15 delivers the writing reminder at startup and after manual compaction on Codex CLI 0.179.0 (row 10). Harness Gate was removed from the marketplace after the move. [Marketplace catalog](https://github.com/dpmedeiros/agent-plugin-marketplace/blob/main/.agents/plugins/marketplace.json) · [Harness Gate retirement](https://github.com/dpmedeiros/llm-harness-md-files/pull/38)
 
