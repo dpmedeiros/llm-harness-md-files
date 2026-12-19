@@ -1,8 +1,8 @@
 #!/bin/sh
-# Checks relative Markdown links in AGENTS.md and documents under dpmedeiros-llm-harness/ and skills/ when present.
+# Checks relative Markdown links in README.md and documents under skills/ when present.
 # Run from any directory with: sh tests/links_test.sh [ROOT]
 #
-# ROOT is the directory that holds AGENTS.md and dpmedeiros-llm-harness/. It defaults to the repository root, found
+# ROOT is the directory that holds README.md. It defaults to the repository root, found
 # relative to this script, so a fixture tree can be checked by passing its path.
 #
 # For each [text](target) link outside fenced code blocks and single-backtick inline code:
@@ -30,7 +30,6 @@ unset CDPATH
 LC_ALL=C
 export LC_ALL
 
-HARNESS_DIR=dpmedeiros-llm-harness
 DEFAULT_ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 TAB=$(printf '\t')
 
@@ -87,12 +86,12 @@ function print_anchor(heading,    slug, repeats) {
 '
 
 is_harness_root() {
-    [ -f "$1/AGENTS.md" ] && [ -d "$1/$HARNESS_DIR" ]
+    [ -f "$1/README.md" ]
 }
 
 # Lists the documents under check, one path per line, relative to the current directory.
 list_documents() {
-    set -- AGENTS.md "$HARNESS_DIR"
+    set -- README.md
     if [ -d skills ]; then
         set -- "$@" skills
     fi
@@ -163,7 +162,7 @@ report_links() {
 
 root=${1-$DEFAULT_ROOT}
 if [ "$#" -gt 1 ] || ! is_harness_root "$root"; then
-    printf 'usage: sh %s [ROOT]; ROOT must hold AGENTS.md and %s/\n' "${0##*/}" "$HARNESS_DIR" >&2
+    printf 'usage: sh %s [ROOT]; ROOT must hold README.md\n' "${0##*/}" >&2
     exit 1
 fi
 

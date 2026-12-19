@@ -8,7 +8,6 @@ import json
 import sys
 
 DENY = "deny"
-ASK = "ask"
 
 Decision = collections.namedtuple("Decision", ["kind", "reason"])
 

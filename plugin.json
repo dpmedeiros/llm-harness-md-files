@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "harness-gate",
-  "version": "0.1.36",
-  "description": "Check instruction and plugin changes, select review sources, review code, inspect Java dependencies and choose Jira tools. Includes guide and shell hooks.",
+  "version": "0.1.37",
+  "description": "Inspect Java dependencies and use Maven sources when the hooks block javap.",
   "author": {
     "name": "Daniel Medeiros"
   },
@@ -13,7 +13,7 @@
       "hooks": "./hooks/codex/hooks.json",
       "interface": {
         "displayName": "Harness gate",
-        "shortDescription": "Review skills and coding hooks",
+        "shortDescription": "Java dependency inspection",
         "category": "Developer Tools"
       }
     }
