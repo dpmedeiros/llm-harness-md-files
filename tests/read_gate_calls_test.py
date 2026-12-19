@@ -15,7 +15,7 @@ IMPLEMENTATION_PROCEDURE = "references/implementation.md"
 
 CODING_CAPABLE_TYPES = (
     None, "general-purpose", "claude", "fork", "custom-implementer",
-    "independent-implementation:implementer", "unrelated:administrative-agent", "administrative-agent",
+    "independent-implementation:implementer", "agile-workflow:administrative-agent",
 )
 READ_ONLY_TYPES = ("Explore", "Plan", "claude-code-guide", "statusline-setup", "web-fetch")
 
@@ -68,17 +68,6 @@ class AgentDispatchGateTest(support.GateTestCase):
 
                 # Then
                 self.assert_denied_naming(decision, self.docs_path(IMPLEMENTATION_PROCEDURE))
-
-    def test_given_the_agile_administrative_agent_when_dispatched_to_update_the_tracker_then_it_is_allowed(self):
-        # Given
-        event = support.pre_agent("agile-workflow:administrative-agent")
-        event["tool_input"]["prompt"] = "Update the tracker to reflect the approved story status."
-
-        # When
-        decision = self.decide_read(event)
-
-        # Then
-        self.assertIsNone(decision)
 
     def test_given_read_only_agent_types_when_dispatched_unread_then_there_is_no_opinion(self):
         # Given each read-only type
