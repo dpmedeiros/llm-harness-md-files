@@ -1,13 +1,8 @@
 # Harness Gate
 
-Harness Gate checks changes to agent instructions and helps you inspect Java dependencies. Install it from the shared marketplace to use the skills and hooks in Codex or Claude Code.
+Harness Gate helps you [inspect Java dependencies](skills/inspect-java-dependencies/SKILL.md) from their Maven source archives. Its hooks block direct `javap` commands in Codex and Claude Code and give the sources procedure.
 
-| Task | Skill |
-| --- | --- |
-| Check changes to agent instructions or plugin packages | [Check instruction and plugin changes](skills/check-instruction-and-plugin-changes/SKILL.md) |
-| Inspect a Java dependency | [Inspect Java dependencies](skills/inspect-java-dependencies/SKILL.md) |
-
-For coding standards, review standards and the Claude Code hooks that apply them, install [Independent Implementation](https://github.com/dpmedeiros/agent-independent-implementation-plugin#install). Use [Engineering Writing](https://github.com/dpmedeiros/agent-engineering-writing-plugin#install-the-skills) for review reports and handoffs and [Design Walkthrough](https://github.com/dpmedeiros/agent-design-walkthrough-plugin#install-in-codex) for design critique.
+For skill authoring, coding standards and review, install [Independent Implementation](https://github.com/dpmedeiros/agent-independent-implementation-plugin#install).
 
 ## Install in Claude Code
 
@@ -18,10 +13,7 @@ claude plugin install harness-gate@agent-plugin-marketplace
 
 Start a new session to load the hooks.
 
-- **Instruction edits.** The edit hook requires a recorded read of [Skill and plugin authoring](dpmedeiros-llm-harness/SKILL_AUTHORING.md) before editing an agent instruction file through Claude Code’s edit tools. This covers skills and their references, `AGENTS.md`, `CLAUDE.md`, agent and command Markdown, and Markdown under hooks or the bundled guide directories. Edits made through Bash are outside this check.
-- **Java dependency inspection.** The Bash hook blocks direct `javap` commands and gives the matching Maven sources-jar procedure. It covers recognized command segments and has limited visibility into nested commands such as `bash -c` and command substitution.
-
-A completed Read event records access to an instruction guide. The agent still has to apply the guide. A hook that encounters an internal error allows the call and prints a warning.
+The Bash hook checks recognized command segments. It has limited visibility into nested commands such as `bash -c` and command substitution. A hook that encounters an internal error allows the call and prints a warning.
 
 ## Install in Codex
 
@@ -30,11 +22,11 @@ codex plugin marketplace add dpmedeiros/agent-plugin-marketplace --ref main
 codex plugin add harness-gate@agent-plugin-marketplace
 ```
 
-Start a new session. In Codex Desktop, select **Review hooks** in the composer or open **Settings → Hooks**. In the interactive CLI, use `/hooks`. Review the Bash hook from `hooks/codex/hooks.json` before trusting it. The hook checks `javap`. The instruction-check skill guides authoring in Codex. [Codex hook trust](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)
+Start a new session. In Codex Desktop, select **Review hooks** in the composer or open **Settings → Hooks**. In the interactive CLI, use `/hooks`. Review the Bash hook from `hooks/codex/hooks.json` before trusting it. The hook checks `javap`. [Codex hook trust](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)
 
 ## Verify a change
 
-Apply the [plugin version rules](dpmedeiros-llm-harness/SKILL_AUTHORING.md#plugin-versions) to both manifests.
+Apply the [plugin version rules](https://github.com/dpmedeiros/agent-independent-implementation-plugin/blob/main/guides/independent-implementation/SKILL_AUTHORING.md#plugin-versions) to both manifests.
 
 ```sh
 python3 -IB -m unittest discover -s tests -p '*_test.py'

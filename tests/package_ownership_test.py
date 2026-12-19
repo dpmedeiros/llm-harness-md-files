@@ -17,19 +17,22 @@ from hooks_registration_test import load_config, registrations_of  # noqa: E402
 class PackageOwnershipTest(support.ScriptTestCase):
     def test_harness_package_contains_only_its_own_skills_and_guides(self):
         root = Path(support.REPO_ROOT)
-        for skill in ("check-instruction-and-plugin-changes", "inspect-java-dependencies"):
+        for skill in ("inspect-java-dependencies",):
             self.assertTrue((root / "skills" / skill / "SKILL.md").is_file())
         obsolete_paths = (
             "AGENTS.md",
             "install.sh",
+            "hooks/record.py",
+            "hooks/read_gate.py",
+            "hooks/ledger_state.py",
+            "hooks/ledger_store.py",
             "hooks/review_command.py",
+            "skills/check-instruction-and-plugin-changes",
+            "skills/skill-authoring",
             "skills/code-review",
             "skills/review-sources",
             "skills/jira",
-            "dpmedeiros-llm-harness/CODE_STYLE.md",
-            "dpmedeiros-llm-harness/CLEAN_CODE.md",
-            "dpmedeiros-llm-harness/CLEAN_ARCHITECTURE.md",
-            "dpmedeiros-llm-harness/references/implementation.md",
+            "dpmedeiros-llm-harness",
         )
         for item in obsolete_paths:
             with self.subTest(path=item):
@@ -59,19 +62,16 @@ class PackageOwnershipTest(support.ScriptTestCase):
                 outputs.append(json.loads(result.stdout))
         return outputs
 
-    def test_instruction_edit_requires_authoring_guide_and_then_proceeds(self):
-        guide = Path(support.REPO_ROOT, support.DOCS_DIR_NAME, "SKILL_AUTHORING.md")
-        self.assertTrue(guide.is_file(), guide)
-        # This edit belongs to both policies when both packages are installed.
-        edit = support.pre_edit("/work/project/skills/sample/tools/run.rb")
-        [output] = self.decisions(edit)
-        self.assert_pre_tool_use_output(output, "deny")
-        reason = output["hookSpecificOutput"]["permissionDecisionReason"]
-        self.assertIn(str(guide), reason)
-        self.assertNotIn("CODE_STYLE.md", reason)
-
-        self.assertEqual([], self.decisions(support.post_read(str(guide))))
-        self.assertEqual([], self.decisions(edit))
+    def test_instruction_file_reads_and_edits_have_no_harness_gate_hook(self):
+        events = (
+            support.post_read("/work/project/AGENTS.md"),
+            support.pre_edit("/work/project/AGENTS.md"),
+            support.pre_edit("/work/project/skills/sample/tools/run.rb"),
+        )
+        for event in events:
+            with self.subTest(event=event):
+                self.assertEqual([], self.decisions(event))
+        self.assertFalse(Path(self.workdir, "llm-harness-gate").exists())
 
     def test_registered_javap_guard_still_denies_with_source_jar_guidance(self):
         [output] = self.decisions(support.pre_bash("javap -c Foo"))

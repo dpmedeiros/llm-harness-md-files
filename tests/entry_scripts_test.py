@@ -1,4 +1,4 @@
-"""Tests for the three entry scripts as the real files, run as subprocesses with TMPDIR in a temporary directory."""
+"""Tests for the shell guard entry script, run as subprocesses with TMPDIR in a temporary directory."""
 import json
 import os
 import subprocess
@@ -11,10 +11,7 @@ if TESTS_DIR not in sys.path:
 
 import gate_test_support as support  # noqa: E402
 
-INSTRUCTION_FILE = "/work/project/AGENTS.md"
-NOTES_FILE = "/work/project/docs/notes.md"
-
-ENTRY_SCRIPTS = ("record.py", "read_gate.py", "shell_guard.py")
+ENTRY_SCRIPTS = ("shell_guard.py",)
 UNUSABLE_STDIN = ("{not json", "", "[1, 2]")
 
 
@@ -28,14 +25,9 @@ class MalformedStdinTest(support.ScriptTestCase):
                 # Then
                 self.assert_failed_open(result)
 
-    def test_given_unusable_stdin_when_record_runs_then_it_exits_zero_with_a_system_message_and_allows(self):
-        self.assert_fails_open_on_unusable_stdin("record.py")
-
-    def test_given_unusable_stdin_when_read_gate_runs_then_it_exits_zero_with_a_system_message_and_allows(self):
-        self.assert_fails_open_on_unusable_stdin("read_gate.py")
-
     def test_given_unusable_stdin_when_shell_guard_runs_then_it_exits_zero_with_a_system_message_and_allows(self):
         self.assert_fails_open_on_unusable_stdin("shell_guard.py")
+
 
 class ImportTest(unittest.TestCase):
     def import_script(self, script_name):
@@ -62,26 +54,6 @@ class ImportTest(unittest.TestCase):
 
 
 class ScriptOutputTest(support.ScriptTestCase):
-    def test_given_a_instruction_file_edit_on_stdin_when_read_gate_runs_then_it_prints_a_deny_decision(self):
-        # Given
-        event = support.pre_edit(INSTRUCTION_FILE)
-
-        # When
-        result = self.run_script_on("read_gate.py", event)
-
-        # Then
-        self.assert_denied_by(result, support.DOCS_DIR_NAME + "/SKILL_AUTHORING.md")
-
-    def test_given_a_non_code_edit_on_stdin_when_read_gate_runs_then_it_prints_nothing(self):
-        # Given
-        event = support.pre_edit(NOTES_FILE)
-
-        # When
-        result = self.run_script_on("read_gate.py", event)
-
-        # Then
-        self.assert_silent(result)
-
     def test_given_a_javap_command_on_stdin_when_shell_guard_runs_then_it_prints_a_deny_decision(self):
         # Given
         event = support.pre_bash("javap -c Foo")
@@ -101,28 +73,6 @@ class ScriptOutputTest(support.ScriptTestCase):
 
         # Then
         self.assert_silent(result)
-
-    def test_given_a_read_on_stdin_when_record_runs_then_it_prints_nothing_and_logs_it_under_the_temp_directory(self):
-        # Given
-        event = support.post_read(NOTES_FILE)
-
-        # When
-        result = self.run_script_on("record.py", event)
-
-        # Then
-        self.assert_silent(result)
-        self.assertEqual([{"kind": "read", "path": NOTES_FILE}], self.logged_entries("main"))
-
-    def test_given_a_grep_event_on_stdin_when_record_runs_then_it_prints_nothing_and_creates_no_ledger(self):
-        # Given
-        event = support.post_other_tool("Grep")
-
-        # When
-        result = self.run_script_on("record.py", event)
-
-        # Then
-        self.assert_silent(result)
-        self.assertFalse(os.path.exists(os.path.join(self.workdir, "llm-harness-gate")))
 
     def test_given_a_javap_command_on_stdin_when_shell_guard_runs_then_it_creates_no_ledger(self):
         # Given
@@ -154,27 +104,6 @@ class SafePathTest(support.ScriptTestCase):
     def run_event_without_script_directory(self, script_name, event):
         return self.run_without_script_directory(script_name, json.dumps(event))
 
-    def test_given_no_script_directory_on_the_path_when_record_gets_a_read_then_it_prints_nothing_and_logs_it(self):
-        # Given
-        event = support.post_read(NOTES_FILE)
-
-        # When
-        result = self.run_event_without_script_directory("record.py", event)
-
-        # Then
-        self.assert_silent(result)
-        self.assertEqual([{"kind": "read", "path": NOTES_FILE}], self.logged_entries("main"))
-
-    def test_given_no_script_directory_on_the_path_when_read_gate_gets_an_instruction_file_edit_then_it_prints_a_deny(self):
-        # Given
-        event = support.pre_edit(INSTRUCTION_FILE)
-
-        # When
-        result = self.run_event_without_script_directory("read_gate.py", event)
-
-        # Then
-        self.assert_denied_by(result, support.DOCS_DIR_NAME + "/SKILL_AUTHORING.md")
-
     def test_given_no_script_directory_on_the_path_when_shell_guard_gets_javap_then_it_prints_a_deny(self):
         # Given
         event = support.pre_bash("javap -c Foo")
@@ -193,12 +122,6 @@ class SafePathTest(support.ScriptTestCase):
 
                 # Then
                 self.assert_failed_open(result)
-
-    def test_given_no_script_directory_on_the_path_when_record_gets_unusable_stdin_then_it_fails_open(self):
-        self.assert_fails_open_without_script_directory("record.py")
-
-    def test_given_no_script_directory_on_the_path_when_read_gate_gets_unusable_stdin_then_it_fails_open(self):
-        self.assert_fails_open_without_script_directory("read_gate.py")
 
     def test_given_no_script_directory_on_the_path_when_shell_guard_gets_unusable_stdin_then_it_fails_open(self):
         self.assert_fails_open_without_script_directory("shell_guard.py")

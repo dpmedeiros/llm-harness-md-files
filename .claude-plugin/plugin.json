@@ -1,7 +1,7 @@
 {
   "name": "harness-gate",
   "version": "0.1.37",
-  "description": "Check agent instruction and plugin changes and inspect Java dependencies. Includes authoring and Java hooks.",
+  "description": "Inspect Java dependencies and use Maven sources when the hooks block javap.",
   "author": {
     "name": "Daniel Medeiros"
   },

@@ -13,12 +13,9 @@ import gate_test_support as support  # noqa: E402
 
 HOOKS_JSON = os.path.join(support.HOOKS_DIR, "hooks.json")
 COMMAND_TIMEOUT = 10
-READ_GATE_MATCHER = "Edit|Write|MultiEdit|NotebookEdit"
 
 # (event, matcher or None for no matcher, script)
 EXPECTED_ROUTES = (
-    ("PostToolUse", "Read", "record.py"),
-    ("PreToolUse", READ_GATE_MATCHER, "read_gate.py"),
     ("PreToolUse", "Bash", "shell_guard.py"),
 )
 Registration = collections.namedtuple("Registration", ["event", "matcher", "type", "command", "timeout"])
@@ -71,7 +68,7 @@ def expected_registrations():
 
 
 class HooksRegistrationTest(unittest.TestCase):
-    def test_given_the_hook_config_when_read_then_it_registers_exactly_the_three_routes(self):
+    def test_given_the_hook_config_when_read_then_it_registers_only_the_bash_route(self):
         # Given
         config = load_config()
 
