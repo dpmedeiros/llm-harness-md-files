@@ -40,7 +40,7 @@ Before handing the change off, get an independent implementation review in a fre
 
 ## Plugin versions
 
-Bump the plugin version in the same change as any edit to the package, including edits to bundled skills, guides, hooks, configuration and assets. Check the current release and use a version that has not already identified a different build. Keep the version consistent across the manifests for all supported hosts and any marketplace entries that declare it. Verify the version before committing and pushing.
+Bump the plugin version in the same change as any edit to the package, including edits to bundled skills, guides, hooks, configuration and assets. Before choosing the version, fetch the remote default branch and read the current version from its manifests, not from the local branch. Check the current release and use a version that has not already identified a different build. Keep the version consistent across the manifests for all supported hosts and any marketplace entries that declare it. Verify the version before committing and pushing.
 
 ## Plugin dependencies
 
