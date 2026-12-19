@@ -1,6 +1,6 @@
 # Plan: Codex hooks for the Harness Gate policy
 
-This document records the December 2026 Codex hook investigation. For the current deployment, see [Harness Gate](README.md) for Java checks and [Independent Implementation](https://github.com/dpmedeiros/agent-independent-implementation-plugin#claude-code-hooks) for Claude Code authoring, implementation and review checks.
+This document records the December 2026 Codex hook investigation. The Java hooks and the Claude Code authoring, implementation and review hooks now ship with [Independent Implementation](https://github.com/dpmedeiros/agent-independent-implementation-plugin#inspect-java-dependencies).
 
 **December 17, 2026 revision.** Row 10 (the Engineering Writing reminder) is open, and rows 6 and 9 are retired. This revision describes `llm-harness-md-files` at `78ac12c` (Harness Gate 0.1.31) and bumps the version to 0.1.32. It rechecked source and local tests and ran no Codex session. The Codex runtime evidence below comes from Codex CLI 0.175.0 with Harness Gate 0.1.6, plus an Engineering Writing 0.4.2 manifest change for row 10 that was not found in the published repository. Since the `772d301` baseline the Claude policy changed rows 2–5 and 8, and the row 11 link test now covers `skills/`. The Codex hook's entry script and parser are unchanged, but three shared modules it loads changed (see row 7).
 

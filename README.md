@@ -1,40 +1,8 @@
-# Harness Gate
+# LLM harness files
 
-Harness Gate helps you [inspect Java dependencies](skills/inspect-java-dependencies/SKILL.md) from their Maven source archives. Its hooks block direct `javap` commands in Codex and Claude Code and give the sources procedure.
+The Harness Gate plugin has moved to [Independent Implementation](https://github.com/dpmedeiros/agent-independent-implementation-plugin). Install that plugin for [Java dependency inspection and its hooks](https://github.com/dpmedeiros/agent-independent-implementation-plugin#inspect-java-dependencies). Remove any installed Harness Gate plugin so the Java hook runs once.
 
-For skill authoring, coding standards and review, install [Independent Implementation](https://github.com/dpmedeiros/agent-independent-implementation-plugin#install).
-
-## Install in Claude Code
-
-```sh
-claude plugin marketplace add dpmedeiros/agent-plugin-marketplace
-claude plugin install harness-gate@agent-plugin-marketplace
-```
-
-Start a new session to load the hooks.
-
-The Bash hook checks recognized command segments. It has limited visibility into nested commands such as `bash -c` and command substitution. A hook that encounters an internal error allows the call and prints a warning.
-
-## Install in Codex
-
-```sh
-codex plugin marketplace add dpmedeiros/agent-plugin-marketplace --ref main
-codex plugin add harness-gate@agent-plugin-marketplace
-```
-
-Start a new session. In Codex Desktop, select **Review hooks** in the composer or open **Settings → Hooks**. In the interactive CLI, use `/hooks`. Review the Bash hook from `hooks/codex/hooks.json` before trusting it. The hook checks `javap`. [Codex hook trust](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)
-
-## Verify a change
-
-Apply the [plugin version rules](https://github.com/dpmedeiros/agent-independent-implementation-plugin/blob/main/guides/independent-implementation/SKILL_AUTHORING.md#plugin-versions) to both manifests.
-
-```sh
-python3 -IB -m unittest discover -s tests -p '*_test.py'
-sh tests/links_test.sh
-sh tests/links_checker_test.sh
-```
-
-[Hosted Java hook evaluations](evals/README.md) compare model behavior with and without the plugin.
+This repository retains the [original Codex hook investigation](codex-hook-plugin-plan.md) and the voice fingerprint below.
 
 ## Voice fingerprint
 
