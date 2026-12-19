@@ -16,8 +16,8 @@ if TESTS_DIR not in sys.path:
 import gate_test_support as support  # noqa: E402
 
 NOTES_FILE = "/work/project/docs/notes.md"
-JAVA_FILE = "/work/project/src/Service.java"
-CODE_GUIDES = ("CODE_STYLE.md",)
+INSTRUCTION_FILE = "/work/project/AGENTS.md"
+AUTHORING_GUIDES = ("SKILL_AUTHORING.md",)
 PARALLEL_READS = 40
 
 
@@ -122,8 +122,8 @@ class AppendTest(support.GateTestCase):
 class EffectiveEntriesTest(support.GateTestCase):
     def test_given_the_main_thread_read_the_guides_when_a_subagent_edits_then_it_does_not_inherit_them(self):
         # Given
-        self.record(*self.docs_reads(*CODE_GUIDES))
-        event = support.pre_edit(JAVA_FILE, actor=support.SUBAGENT)
+        self.record(*self.docs_reads(*AUTHORING_GUIDES))
+        event = support.pre_edit(INSTRUCTION_FILE, actor=support.SUBAGENT)
 
         # When
         output = self.handle_read(event)
@@ -133,8 +133,8 @@ class EffectiveEntriesTest(support.GateTestCase):
 
     def test_given_a_subagent_read_the_guides_when_it_edits_then_the_edit_is_allowed(self):
         # Given
-        self.record(*self.docs_reads(*CODE_GUIDES, actor=support.SUBAGENT))
-        event = support.pre_edit(JAVA_FILE, actor=support.SUBAGENT)
+        self.record(*self.docs_reads(*AUTHORING_GUIDES, actor=support.SUBAGENT))
+        event = support.pre_edit(INSTRUCTION_FILE, actor=support.SUBAGENT)
 
         # When
         output = self.handle_read(event)
@@ -144,8 +144,8 @@ class EffectiveEntriesTest(support.GateTestCase):
 
     def test_given_one_subagent_read_the_guides_when_another_subagent_edits_then_it_is_denied(self):
         # Given
-        self.record(*self.docs_reads(*CODE_GUIDES, actor=support.SUBAGENT))
-        event = support.pre_edit(JAVA_FILE, actor=support.OTHER_SUBAGENT)
+        self.record(*self.docs_reads(*AUTHORING_GUIDES, actor=support.SUBAGENT))
+        event = support.pre_edit(INSTRUCTION_FILE, actor=support.OTHER_SUBAGENT)
 
         # When
         output = self.handle_read(event)
@@ -155,21 +155,8 @@ class EffectiveEntriesTest(support.GateTestCase):
 
     def test_given_the_main_thread_read_the_guides_when_a_fork_edits_then_it_inherits_them(self):
         # Given
-        self.record(*self.docs_reads(*CODE_GUIDES))
-        event = support.pre_edit(JAVA_FILE, actor=support.FORK)
-
-        # When
-        output = self.handle_read(event)
-
-        # Then
-        self.assertIsNone(output)
-
-    def test_given_guides_read_by_the_main_thread_and_the_fork_when_the_fork_edits_then_both_count(self):
-        # Given
-        self.add_docs_file("code-style/java.md")
-        self.record(*self.docs_reads("CODE_STYLE.md"))
-        self.record(*self.docs_reads("code-style/java.md", actor=support.FORK))
-        event = support.pre_edit(JAVA_FILE, actor=support.FORK)
+        self.record(*self.docs_reads(*AUTHORING_GUIDES))
+        event = support.pre_edit(INSTRUCTION_FILE, actor=support.FORK)
 
         # When
         output = self.handle_read(event)
@@ -179,8 +166,8 @@ class EffectiveEntriesTest(support.GateTestCase):
 
     def test_given_a_fork_read_the_guides_when_the_main_thread_edits_then_the_fork_reads_do_not_count(self):
         # Given
-        self.record(*self.docs_reads(*CODE_GUIDES, actor=support.FORK))
-        event = support.pre_edit(JAVA_FILE)
+        self.record(*self.docs_reads(*AUTHORING_GUIDES, actor=support.FORK))
+        event = support.pre_edit(INSTRUCTION_FILE)
 
         # When
         output = self.handle_read(event)
@@ -192,10 +179,10 @@ class EffectiveEntriesTest(support.GateTestCase):
         # Given
         other_session_reads = [
             support.post_read(path, actor=support.SUBAGENT, session_id=support.OTHER_SESSION_ID)
-            for path in self.docs_paths(*CODE_GUIDES)
+            for path in self.docs_paths(*AUTHORING_GUIDES)
         ]
         self.record(*other_session_reads)
-        event = support.pre_edit(JAVA_FILE, actor=support.SUBAGENT)
+        event = support.pre_edit(INSTRUCTION_FILE, actor=support.SUBAGENT)
 
         # When
         output = self.handle_read(event)

@@ -1,14 +1,8 @@
 """Record completed file reads and recover the read paths for the current agent."""
 
-from gate_rules import DOCS_DIR_NAME, has_path_suffix
-
+DOCS_DIR_NAME = "dpmedeiros-llm-harness"
 MAIN_AGENT_KEY = "main"
 KIND_READ = "read"
-
-
-def is_main_thread(event):
-    """A missing or empty `agent_id` is the main thread; any other value is a subagent."""
-    return not event.get("agent_id")
 
 
 def agent_key(event):
@@ -34,4 +28,4 @@ def state_from_entries(entries):
 def was_read(state, relative):
     """True when a read path ends with the guide's path under the docs directory, wherever that is installed."""
     suffix = DOCS_DIR_NAME + "/" + relative
-    return any(has_path_suffix(path, suffix) for path in state)
+    return any(path == suffix or path.endswith("/" + suffix) for path in state)

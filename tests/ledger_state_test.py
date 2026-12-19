@@ -13,9 +13,9 @@ if TESTS_DIR not in sys.path:
 
 import gate_test_support as support  # noqa: E402
 
-JAVA_FILE = "/work/project/src/Service.java"
+INSTRUCTION_FILE = "/work/project/AGENTS.md"
 NOTES_FILE = "/work/project/docs/notes.md"
-CODE_GUIDES = ("CODE_STYLE.md",)
+AUTHORING_GUIDES = ("SKILL_AUTHORING.md",)
 
 
 class LedgerEntriesTest(support.GateTestCase):
@@ -65,46 +65,17 @@ class LedgerEntriesTest(support.GateTestCase):
 
 
 class StateFromEntriesTest(support.GateTestCase):
-    def test_given_entries_from_two_ledgers_when_state_is_built_from_both_then_both_sets_of_reads_count(self):
-        # Given
-        ledger_state = support.load_module("ledger_state")
-        self.add_docs_file("code-style/java.md")
-        first_ledger = ledger_state.ledger_entries(self.docs_reads("CODE_STYLE.md")[0])
-        second_ledger = ledger_state.ledger_entries(self.docs_reads("code-style/java.md")[0])
-        event = support.pre_edit(JAVA_FILE, actor=support.FORK)
-
-        # When
-        state = ledger_state.state_from_entries(first_ledger + second_ledger)
-        decision = support.load_module("read_gate").decide_read_gate(event, state, self.docs_root)
-
-        # Then
-        self.assertIsNone(decision)
-
     def test_given_no_entries_when_state_is_built_then_nothing_counts_as_read(self):
         # Given
         ledger_state = support.load_module("ledger_state")
-        event = support.pre_edit(JAVA_FILE, actor=support.SUBAGENT)
+        event = support.pre_edit(INSTRUCTION_FILE, actor=support.SUBAGENT)
 
         # When
         state = ledger_state.state_from_entries([])
         decision = support.load_module("read_gate").decide_read_gate(event, state, self.docs_root)
 
         # Then
-        self.assert_denied_naming(decision, *self.docs_paths(*CODE_GUIDES))
-
-    def test_given_a_ledger_from_an_earlier_version_when_checking_a_review_then_prior_reads_still_count(self):
-        # Given a session whose ledger contains the now-retired review events between its guide reads.
-        ledger = support.load_module("ledger_state")
-        reads = self.entries_after(*self.docs_reads("CLEAN_CODE.md", "CLEAN_ARCHITECTURE.md"))
-        old_entries = [reads[0], {"kind": "skill", "name": "code-review"}, {"kind": "unreview"}, reads[1]]
-        state = ledger.state_from_entries(old_entries)
-
-        # When
-        decision = support.load_module("read_gate").decide_read_gate(support.pre_skill("code-review"), state, self.docs_root)
-
-        # Then
-        self.assertIsNone(decision)
-
+        self.assert_denied_naming(decision, *self.docs_paths(*AUTHORING_GUIDES))
 
 if __name__ == "__main__":
     unittest.main()

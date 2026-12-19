@@ -44,10 +44,10 @@ write_doc() {
     printf '%s\n' "$@" >"$doc_path"
 }
 
-# Creates the smallest layout the checker accepts: an AGENTS.md and an empty harness directory.
+# Creates the smallest layout the checker accepts: an README.md and an empty harness directory.
 make_root() {
     mkdir -p "$1/$HARNESS"
-    write_doc "$1/AGENTS.md" "# Agents"
+    write_doc "$1/README.md" "# Harness Gate"
 }
 
 # Runs a checker script with the given arguments. Sets CHECK_STATUS and CHECK_OUTPUT (stdout and stderr, in write
@@ -154,9 +154,9 @@ given_all_links_resolve_when_checked_then_exits_0_and_prints_summary() {
 
     # Given documents whose relative links all resolve, at the top level and in a subdirectory
     make_root "$root"
-    write_doc "$root/AGENTS.md" "See [alpha]($HARNESS/Alpha.md)."
+    write_doc "$root/README.md" "See [alpha]($HARNESS/Alpha.md)."
     write_doc "$docs/Alpha.md" "# Alpha" "Next: [beta](sub/Beta.md)."
-    write_doc "$docs/sub/Beta.md" "# Beta" "Back to [alpha](../Alpha.md#alpha)." "[agents](../../AGENTS.md)"
+    write_doc "$docs/sub/Beta.md" "# Beta" "Back to [alpha](../Alpha.md#alpha)." "[agents](../../README.md)"
 
     # When the checker runs
     run_checker "$root"
@@ -170,16 +170,16 @@ given_all_links_resolve_when_checked_then_exits_0_and_prints_summary() {
 given_missing_target_file_when_checked_then_prints_file_line_target_and_exits_1() {
     root=$1/root
 
-    # Given an AGENTS.md whose third line links to a file that does not exist
+    # Given an README.md whose third line links to a file that does not exist
     make_root "$root"
-    write_doc "$root/AGENTS.md" "# Agents" "" "See [gone]($HARNESS/gone.md)."
+    write_doc "$root/README.md" "# Harness Gate" "" "See [gone]($HARNESS/gone.md)."
 
     # When the checker runs
     run_checker "$root"
 
     # Then it reports the file, line and target as a missing file and exits 1
     assert_status 1
-    assert_broken_lines "AGENTS.md:3: $HARNESS/gone.md (missing file)"
+    assert_broken_lines "README.md:3: $HARNESS/gone.md (missing file)"
     assert_summary "Checked 1 relative links in 1 documents: 1 broken."
 }
 
@@ -189,7 +189,7 @@ given_link_in_nested_file_when_checked_then_resolves_relative_to_that_file() {
 
     # Given a nested document linking to a sibling that exists only beside it, and to a parent-directory file
     make_root "$root"
-    write_doc "$root/AGENTS.md" "[top]($HARNESS/Top.md)"
+    write_doc "$root/README.md" "[top]($HARNESS/Top.md)"
     write_doc "$docs/Top.md" "# Top" "[child](sub/Child.md)"
     write_doc "$docs/sub/Sibling.md" "# Sibling" "[child](Child.md)"
     write_doc "$docs/sub/Child.md" "[sibling](Sibling.md)" "[top](../Top.md)"
@@ -209,7 +209,7 @@ given_md_in_nested_subdirectory_when_checked_then_it_is_scanned() {
 
     # Given a document four directories below the harness directory, containing a broken link
     make_root "$root"
-    write_doc "$root/AGENTS.md" "[deep]($HARNESS/a/b/c/Deep.md)"
+    write_doc "$root/README.md" "[deep]($HARNESS/a/b/c/Deep.md)"
     write_doc "$docs/a/b/c/Deep.md" "# Deep" "[missing](missing.md)"
 
     # When the checker runs
@@ -225,9 +225,9 @@ given_skill_links_to_shared_guides_when_checked_then_resolves_from_the_skill_dir
     root=$1/root
 
     make_root "$root"
-    write_doc "$root/AGENTS.md" "[skill](skills/example/SKILL.md)"
+    write_doc "$root/README.md" "[skill](skills/example/SKILL.md)"
     write_doc "$root/skills/example/SKILL.md" "[rules](../../$HARNESS/Guide.md#rules)"
-    write_doc "$root/$HARNESS/Guide.md" "# Rules" "[home](../AGENTS.md)"
+    write_doc "$root/$HARNESS/Guide.md" "# Rules" "[home](../README.md)"
 
     run_checker "$root"
 
@@ -242,8 +242,8 @@ given_broken_links_in_a_skill_and_nested_reference_when_checked_then_reports_bot
     target=../../../../$HARNESS/Guide.md#gone
 
     make_root "$root"
-    write_doc "$root/AGENTS.md" "[guide]($HARNESS/Guide.md)"
-    write_doc "$root/$HARNESS/Guide.md" "# Rules" "[home](../AGENTS.md)"
+    write_doc "$root/README.md" "[guide]($HARNESS/Guide.md)"
+    write_doc "$root/$HARNESS/Guide.md" "# Rules" "[home](../README.md)"
     write_doc "$root/skills/example/SKILL.md" "[missing](missing.md)"
     write_doc "$root/$reference" "# Usage" "[old rules]($target)"
 
@@ -262,7 +262,7 @@ given_missing_anchor_in_other_file_when_checked_then_reports_missing_anchor() {
 
     # Given a link to an existing file with an anchor that matches none of its headings
     make_root "$root"
-    write_doc "$root/AGENTS.md" "[alpha]($HARNESS/Alpha.md)"
+    write_doc "$root/README.md" "[alpha]($HARNESS/Alpha.md)"
     write_doc "$docs/Alpha.md" "# Alpha" "[bad](Beta.md#nope)"
     write_doc "$docs/Beta.md" "# Real heading" "[home](Alpha.md)"
 
@@ -281,7 +281,7 @@ given_same_file_anchor_matching_heading_when_checked_then_passes() {
 
     # Given a document with a heading and a link to that heading's anchor alone
     make_root "$root"
-    write_doc "$root/AGENTS.md" "[overview]($HARNESS/Overview.md)"
+    write_doc "$root/README.md" "[overview]($HARNESS/Overview.md)"
     write_doc "$docs/Overview.md" "# Overview" "Back to the [top](#overview)."
 
     # When the checker runs
@@ -299,7 +299,7 @@ given_heading_with_punctuation_and_spaces_when_linked_by_github_slug_then_passes
 
     # Given headings with an ampersand, an apostrophe, a question mark, parentheses, an underscore and a hyphen
     make_root "$root"
-    write_doc "$root/AGENTS.md" "[slugs]($HARNESS/Slugs.md)"
+    write_doc "$root/README.md" "[slugs]($HARNESS/Slugs.md)"
     write_doc "$docs/Slugs.md" \
         "# A & B" \
         "## What's new? (v2)" \
@@ -323,7 +323,7 @@ given_repeated_heading_when_linked_with_numeric_suffix_then_passes() {
 
     # Given three headings with the same text
     make_root "$root"
-    write_doc "$root/AGENTS.md" "[notes]($HARNESS/Notes.md)"
+    write_doc "$root/README.md" "[notes]($HARNESS/Notes.md)"
     write_doc "$docs/Notes.md" \
         "## Notes" "First." \
         "## Notes" "Second." \
@@ -347,7 +347,7 @@ given_heading_inside_fence_when_linked_then_reports_missing_anchor() {
 
     # Given a heading that appears only inside a fenced code block, and a link to its slug
     make_root "$root"
-    write_doc "$root/AGENTS.md" "[doc]($HARNESS/Doc.md)"
+    write_doc "$root/README.md" "[doc]($HARNESS/Doc.md)"
     write_doc "$docs/Doc.md" \
         "# Real" \
         "${FENCE}markdown" \
@@ -369,11 +369,11 @@ given_http_https_and_mailto_links_when_checked_then_they_are_skipped() {
 
     # Given links with http, https and mailto targets next to one valid relative link
     make_root "$root"
-    write_doc "$root/AGENTS.md" \
+    write_doc "$root/README.md" \
         "[web](http://example.invalid/page.md)" \
         "[secure](https://example.invalid/page.md#missing)" \
         "[mail](mailto:nobody@example.invalid)" \
-        "[self](AGENTS.md)"
+        "[self](README.md)"
 
     # When the checker runs
     run_checker "$root"
@@ -389,12 +389,12 @@ given_link_in_fenced_block_when_checked_then_it_is_ignored() {
 
     # Given a broken link inside a fenced block that has a language tag, followed by a valid link after the fence
     make_root "$root"
-    write_doc "$root/AGENTS.md" \
-        "# Agents" \
+    write_doc "$root/README.md" \
+        "# Harness Gate" \
         "${FENCE}sh" \
         "[ghost](ghost.md)" \
         "$FENCE" \
-        "[self](AGENTS.md)"
+        "[self](README.md)"
 
     # When the checker runs
     run_checker "$root"
@@ -410,7 +410,7 @@ given_link_in_single_backtick_inline_code_when_checked_then_it_is_ignored() {
 
     # Given a broken link inside inline code, on the same line as a valid link outside it
     make_root "$root"
-    write_doc "$root/AGENTS.md" 'Write `[ghost](ghost.md)` to link, as in [self](AGENTS.md).'
+    write_doc "$root/README.md" 'Write `[ghost](ghost.md)` to link, as in [self](README.md).'
 
     # When the checker runs
     run_checker "$root"
@@ -428,7 +428,7 @@ given_unclosed_fence_in_one_file_when_next_file_checked_then_its_links_are_still
     # Given two documents that each open a fence and never close it, after a broken link on their first line
     # (the same shape twice, so the second document scanned is hit whichever order the checker reads them in)
     make_root "$root"
-    write_doc "$root/AGENTS.md" "[first]($HARNESS/First.md)"
+    write_doc "$root/README.md" "[first]($HARNESS/First.md)"
     write_doc "$docs/First.md" "[gone](gone-first.md)" "${FENCE}sh" "text"
     write_doc "$docs/Second.md" "[gone](gone-second.md)" "${FENCE}sh" "text"
 
@@ -447,9 +447,9 @@ given_several_broken_links_when_checked_then_prints_one_line_each_and_count_in_s
     root=$1/root
     docs=$root/$HARNESS
 
-    # Given two broken links on one line of AGENTS.md and a broken anchor in a second document
+    # Given two broken links on one line of README.md and a broken anchor in a second document
     make_root "$root"
-    write_doc "$root/AGENTS.md" "Two bad links: [one](one.md) and [two](two.md)."
+    write_doc "$root/README.md" "Two bad links: [one](one.md) and [two](two.md)."
     write_doc "$docs/Alpha.md" "# Alpha" "Bad anchor: [three](Beta.md#nope)."
     write_doc "$docs/Beta.md" "# Beta" "Back to [alpha](Alpha.md)."
 
@@ -459,8 +459,8 @@ given_several_broken_links_when_checked_then_prints_one_line_each_and_count_in_s
     # Then each broken link has its own line and the summary counts all three
     assert_status 1
     assert_broken_lines \
-        "AGENTS.md:1: one.md (missing file)" \
-        "AGENTS.md:1: two.md (missing file)" \
+        "README.md:1: one.md (missing file)" \
+        "README.md:1: two.md (missing file)" \
         "$HARNESS/Alpha.md:2: Beta.md#nope (missing anchor)"
     assert_summary "Checked 4 relative links in 3 documents: 3 broken."
 }
@@ -469,13 +469,13 @@ given_root_without_harness_layout_when_checked_then_exits_1() {
     roots=$1/roots
 
     # Given a root that does not exist, a root that is a file, an empty directory, and directories missing one entry
-    mkdir -p "$roots/empty" "$roots/no_agents_md/$HARNESS" "$roots/no_harness_dir"
+    mkdir -p "$roots/empty" "$roots/no_readme/$HARNESS" "$roots/no_harness_dir"
     : >"$roots/a_file"
-    write_doc "$roots/no_harness_dir/AGENTS.md" "# Agents"
+    write_doc "$roots/no_harness_dir/README.md" "# Harness Gate"
 
     # When the checker runs against each of them
     # Then every run prints one message and exits 1, so a mistyped root cannot pass
-    for name in does_not_exist a_file empty no_agents_md no_harness_dir; do
+    for name in does_not_exist a_file empty no_readme no_harness_dir; do
         run_checker "$roots/$name"
         assert_root_rejected "$name"
     done
@@ -485,14 +485,14 @@ given_no_root_argument_when_run_from_another_directory_then_checks_the_repositor
     root=$1/root
     decoy=$1/decoy
 
-    # Given a repository whose AGENTS.md has one broken link and which holds a copy of the checker in tests/,
+    # Given a repository whose README.md has one broken link and which holds a copy of the checker in tests/,
     # and a valid, link-clean harness layout in another directory that will be the current directory
     make_root "$root"
-    write_doc "$root/AGENTS.md" "[gone](gone.md)"
+    write_doc "$root/README.md" "[gone](gone.md)"
     mkdir -p "$root/tests"
     cp "$CHECKER" "$root/tests/links_test.sh"
     make_root "$decoy"
-    write_doc "$decoy/AGENTS.md" "[self](AGENTS.md)"
+    write_doc "$decoy/README.md" "[self](README.md)"
     cd "$decoy" || exit 1
 
     # When the copy runs, by a relative path, with no ROOT argument
@@ -500,7 +500,7 @@ given_no_root_argument_when_run_from_another_directory_then_checks_the_repositor
 
     # Then it checks the repository holding the script, not the current directory
     assert_status 1
-    assert_broken_lines "AGENTS.md:1: gone.md (missing file)"
+    assert_broken_lines "README.md:1: gone.md (missing file)"
     assert_summary "Checked 1 relative links in 1 documents: 1 broken."
 }
 
@@ -509,10 +509,10 @@ given_text_with_closing_bracket_paren_but_no_link_opener_when_checked_then_it_is
 
     # Given a line with "](" that has no preceding "[...]" opener, next to one valid link
     make_root "$root"
-    write_doc "$root/AGENTS.md" \
-        "# Agents" \
+    write_doc "$root/README.md" \
+        "# Harness Gate" \
         "Some text](notalink.md) here" \
-        "See [self](AGENTS.md)."
+        "See [self](README.md)."
 
     # When the checker runs
     run_checker "$root"

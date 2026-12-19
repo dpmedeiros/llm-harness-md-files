@@ -1,7 +1,7 @@
 """Acceptance tests: `read_gate` requires SKILL_AUTHORING.md before an edit of any agent instruction file.
 
 An agent instruction file is a skill file, an `AGENTS.md` or `CLAUDE.md`, a `.md` directly under `agents` or
-`commands`, or a `.md` at any depth below `hooks` or `dpmedeiros-llm-harness`. Every other file keeps today's rules.
+`commands`, or a `.md` at any depth below `hooks` or either packaged guides directory.
 """
 import os
 import sys
@@ -14,7 +14,6 @@ if TESTS_DIR not in sys.path:
 import gate_test_support as support  # noqa: E402
 
 AUTHORING_GUIDE = "SKILL_AUTHORING.md"
-CODE_GUIDES = ("CODE_STYLE.md",)
 SKILL_FILE = "/work/project/skills/review/SKILL.md"
 AGENTS_FILE = "/work/project/AGENTS.md"
 HOOK_SCRIPT = "/work/project/hooks/read_gate.py"
@@ -27,8 +26,8 @@ INSTRUCTION_FILES = (
     "/work/project/commands/ship.md",
     "/work/project/hooks/inject.md",
     "/work/project/plugin/hooks/text/deep/reminder.md",
-    "/work/project/dpmedeiros-llm-harness/WRITING.md",
-    "/work/project/dpmedeiros-llm-harness/code-style/testing.md",
+    "/work/project/dpmedeiros-llm-harness/SKILL_AUTHORING.md",
+    "/work/project/guides/independent-implementation/code-style/testing.md",
     "/work/project/agents/reviewer.MD",
     "/work/project/hooks/inject.Md",
 )
@@ -41,6 +40,7 @@ UNGATED_FILES = (
     "/work/project/commands/sub/x.md",
     "/work/project/agents/reviewer.json",
     "/work/project/hooks/hooks.json",
+    HOOK_SCRIPT,
     "/work/project/agents.md",
     "/work/project/Claude.md",
     "/work/project/Agents/reviewer.md",
@@ -93,19 +93,6 @@ class InstructionFileGateAcceptanceTest(support.GateTestCase):
                     decision = self.decide_read(support.pre_edit(path, actor=actor))
 
                     self.assertIsNone(decision)
-
-    def test_given_a_hook_script_when_nothing_was_read_then_deny_names_only_the_code_guides(self):
-        decision = self.decide_read(support.pre_edit(HOOK_SCRIPT, actor=support.SUBAGENT))
-
-        self.assert_denied_naming(decision, *self.docs_paths(*CODE_GUIDES))
-        self.assert_reason_omits(decision, self.docs_path(AUTHORING_GUIDE))
-
-    def test_given_a_hook_script_when_only_the_code_guides_were_read_then_a_subagent_is_allowed(self):
-        reads = self.docs_reads(*CODE_GUIDES, actor=support.SUBAGENT)
-
-        decision = self.decide_read(support.pre_edit(HOOK_SCRIPT, actor=support.SUBAGENT), after=reads)
-
-        self.assertIsNone(decision)
 
     def test_given_the_recorded_ledger_when_agents_md_is_edited_before_and_after_reading_the_guide_then_only_the_first_is_denied(self):
         event = support.pre_edit(AGENTS_FILE)
